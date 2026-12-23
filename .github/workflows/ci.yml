@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'arena/**']
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -30,6 +31,38 @@ jobs:
       # lintRelease catches checks that only fail in a release build; it needs no signing key.
       - name: Unit tests, lint and debug build
         run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug --console=plain
+
+      - name: Verify debug APK artifact and metadata
+        if: success()
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          mkdir -p dist-debug
+          cp "$apk" dist-debug/OpenPhoneUse-debug.apk
+          (cd dist-debug && sha256sum OpenPhoneUse-debug.apk > OpenPhoneUse-debug.apk.sha256)
+          BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)"
+          {
+            echo "artifact=OpenPhoneUse-debug.apk"
+            echo "commit=${{ github.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "size_bytes=$(stat -c%s dist-debug/OpenPhoneUse-debug.apk)"
+            echo "sha256=$(cut -d' ' -f1 dist-debug/OpenPhoneUse-debug.apk.sha256)"
+            echo "--- aapt2 badging ---"
+            "$BUILD_TOOLS/aapt2" dump badging dist-debug/OpenPhoneUse-debug.apk | grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|uses-permission:|native-code:)' || true
+            echo "--- apksigner verify ---"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs dist-debug/OpenPhoneUse-debug.apk || true
+          } > dist-debug/apk-metadata.txt
+          cat dist-debug/apk-metadata.txt
+
+      - name: Upload debug APK artifact
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenPhoneUse-debug-apk
+          path: dist-debug/
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Upload unit test report
         if: failure()

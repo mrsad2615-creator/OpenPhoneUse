@@ -518,7 +518,7 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
                 .map { it.packageName }.distinct().singleOrNull() ?: return stopped("App name or package is ambiguous or unavailable.")
         }
         if (started?.let { it.pkg != pkg || it.session != session } == true) return stopped("Launcher changed.")
-        if (pkg == com.phoneuse.service.AccessibilityTreeReader.OWN_PACKAGE) return stopped("Cannot target this app.")
+        if (com.phoneuse.service.AccessibilityTreeReader.isOwnPackage(pkg)) return stopped("Cannot target this app.")
         fun live() = executor.planSession() == session && !steering.pending()
         fun safe(s: CompressedScreen) = live() && s.packageName == pkg && executor.planScreen(s, session)
         fun moved() = stopped("Interrupted by user. Do not repeat.", ToolResult("", null, null, null, fact = ActionFact.Interrupted))

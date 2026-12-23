@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.phoneuse.app.AppGraph
 import com.phoneuse.i18n.tr
 import com.phoneuse.overlay.OverlayUserGate
@@ -171,7 +172,7 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        context.registerReceiver(receiver, filter)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         send(keyguard.isKeyguardLocked)
         awaitClose { context.unregisterReceiver(receiver) }
     }

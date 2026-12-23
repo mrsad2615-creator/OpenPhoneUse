@@ -43,6 +43,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.cancel
 import com.phoneuse.screen.Bounds
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayOutputStream
@@ -128,8 +129,25 @@ class AccessibilityDeviceController(
         )
     }
 
+    /** Cancels background tree-read work when the accessibility service is destroyed. */
+    fun close() {
+        readScope.cancel()
+    }
+
     override suspend fun invalidateNodes() {
-        if (android.os.Build.VERSION.SDK_INT >= 33) service().clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            service().clearCache()
+        } else {
+            // Android 12 (API 31/32) lacks clearCache(); refresh interactive window roots off the main thread.
+            val s = service()
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching {
+                    for (w in s.windows) {
+                        w.root?.let { runCatching { it.refresh() } }
+                    }
+                }
+            }
+        }
     }
 
     override suspend fun confirmationSnapshot(): ScreenSnapshot {
@@ -235,12 +253,16 @@ class AccessibilityDeviceController(
     override suspend fun screenshot(limits: ImageLimits): Screenshot? {
         val bitmap = (capture(copyPixels = true) as? ShotResult.Ok)?.bitmap ?: return null
         val size = limits.fit(bitmap.width, bitmap.height)
-        val scaled = Bitmap.createScaledBitmap(bitmap, size.width, size.height, true)
-        val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
-        if (scaled !== bitmap) scaled.recycle()
-        bitmap.recycle()
-        return Screenshot(out.toByteArray(), size)
+        var scaled: Bitmap? = null
+        return try {
+            scaled = Bitmap.createScaledBitmap(bitmap, size.width, size.height, true)
+            val out = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
+            Screenshot(out.toByteArray(), size)
+        } finally {
+            if (scaled != null && scaled !== bitmap) scaled.recycle()
+            bitmap.recycle()
+        }
     }
 
     private sealed interface ShotResult {
@@ -294,7 +316,8 @@ class AccessibilityDeviceController(
                         }
                         val r: ShotResult = try {
                             val hw = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                            val copy = hw?.copy(Bitmap.Config.ARGB_8888, true)
+                            // Immutable software copy avoids extra writable backing overhead during JPEG scaling/encode.
+                            val copy = hw?.copy(Bitmap.Config.ARGB_8888, false)
                             hw?.recycle()
                             if (copy != null) ShotResult.Ok(copy) else ShotResult.Error(-1)
                         } catch (_: Throwable) {
@@ -508,7 +531,7 @@ class AccessibilityDeviceController(
         if (!tap(b.centerX, b.centerY)) return false
         delay(200)
         val focused = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        val ownWindow = focused.packageName?.toString() == AccessibilityTreeReader.OWN_PACKAGE
+        val ownWindow = AccessibilityTreeReader.isOwnPackage(focused.packageName?.toString())
         if (focused.isPassword || !focused.isEditable || ownWindow) return false
         // Only the field that was tapped: a missed tap leaves focus where it was, and that field's text must not
         // be replaced.

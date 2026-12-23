@@ -53,7 +53,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             val root = w.root ?: continue
             val pkg = root.packageName?.toString()
             val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
-            if (pkg == OWN_PACKAGE) {
+            if (isOwnPackage(pkg)) {
                 if (isApp) ownApp = true
                 continue
             }
@@ -197,6 +197,9 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
     fun resolve(node: UiNode): AccessibilityNodeInfo? {
         val window = service.windows.firstOrNull { it.id == node.windowId } ?: return null
         val root = window.root ?: return null
+        if (Build.VERSION.SDK_INT < 33) {
+            runCatching { root.refresh() }
+        }
         var cur: AccessibilityNodeInfo? = root
         for (i in node.path) {
             cur = cur?.getChild(i)
@@ -239,6 +242,10 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
 
     companion object {
         const val OWN_PACKAGE = "com.phoneuse"
+
+        /** True for both release ("com.phoneuse") and the active build's applicationId (e.g. debug ".skydive"). */
+        fun isOwnPackage(pkg: String?): Boolean =
+            pkg != null && (pkg == OWN_PACKAGE || pkg == com.phoneuse.BuildConfig.APPLICATION_ID)
 
         /** A read stops after this many nodes (the model is shown at most a few hundred elements). */
         const val MAX_NODES = 3000

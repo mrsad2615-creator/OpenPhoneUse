@@ -120,9 +120,10 @@ class IdleWaiter(private val clock: () -> Long) {
     }
 
     private class Streak(val start: Long, var last: Long)
+    private data class SourceKey(val windowId: Int, val cls: String?)
 
-    /** Per event source (window, class, type): since when it has fired without a gap. Guarded by itself. */
-    private val streaks = HashMap<Triple<Int, String?, Int>, Streak>()
+    /** Per event source (window, class): since when it has fired content changes without a gap. Guarded by itself. */
+    private val streaks = HashMap<SourceKey, Streak>()
 
     @Volatile
     private var lastAnimated = Long.MIN_VALUE
@@ -140,7 +141,7 @@ class IdleWaiter(private val clock: () -> Long) {
         className: CharSequence? = null,
     ) {
         if (eventType and CHANGE_TYPES == 0) return
-        if (packageName?.toString() == OWN_PACKAGE) return
+        if (AccessibilityTreeReader.isOwnPackage(packageName?.toString())) return
         if (windowId != -1 && windowId in ignoredWindows) return
         val now = clock()
         val own = ownChangeAt
@@ -154,7 +155,7 @@ class IdleWaiter(private val clock: () -> Long) {
             return
         }
         val cls = className?.toString()
-        if (TreeCompressor.isSurface(cls) || animating(windowId, cls, eventType, now)) {
+        if (TreeCompressor.isSurface(cls) || animating(windowId, cls, now)) {
             lastAnimated = now
             return
         }
@@ -162,8 +163,8 @@ class IdleWaiter(private val clock: () -> Long) {
     }
 
     /** Updates the streak of this source; true once it has fired with no gap over [STREAK_GAP_MS] for long. */
-    private fun animating(windowId: Int, cls: String?, type: Int, now: Long): Boolean = synchronized(streaks) {
-        val key = Triple(windowId, cls, type)
+    private fun animating(windowId: Int, cls: String?, now: Long): Boolean = synchronized(streaks) {
+        val key = SourceKey(windowId, cls)
         val s = streaks[key]
         if (s == null || now - s.last > STREAK_GAP_MS) {
             if (streaks.size >= MAX_STREAKS) streaks.entries.removeAll { now - it.value.last > STREAK_GAP_MS }
@@ -241,7 +242,6 @@ class IdleWaiter(private val clock: () -> Long) {
 
     companion object {
         private const val POLL_MS = 30L
-        private const val OWN_PACKAGE = "com.phoneuse"
 
         /** Our overlay's own window changes arrive this soon after it made them. */
         const val OWN_CHANGE_MS = 150L

@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.ContextCompat
 import com.phoneuse.BuildConfig
 import com.phoneuse.overlay.AgentPhase
 import com.phoneuse.overlay.OverlayManager
@@ -146,6 +147,7 @@ class PhoneUseAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         clear()
+        controller.close()
         scope.cancel()
         super.onDestroy()
     }
@@ -206,7 +208,7 @@ class PhoneUseAccessibilityService : AccessibilityService() {
             addAction(ACTION_MODEL)
         }
         // Only senders holding DUMP (adb shell) may drive the debug actions.
-        registerReceiver(receiver, filter, Manifest.permission.DUMP, null, Context.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(this, receiver, filter, Manifest.permission.DUMP, null, ContextCompat.RECEIVER_EXPORTED)
         debugReceiver = receiver
     }
 

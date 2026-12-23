@@ -21,6 +21,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.util.Log
+import androidx.core.content.ContextCompat
 
 /**
  * Device triggers (charger, Bluetooth, headset, Wi-Fi) and calendar changes. Dynamic receivers only arrive
@@ -65,7 +66,7 @@ class RoutineDeviceWatcher(private val context: Context) {
         }
         try {
             // System broadcasts only; nothing else may send these to the app.
-            context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(context, r, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiver = r
         } catch (e: Exception) {
             Log.w(TAG, "device receiver not registered: ${e.javaClass.simpleName}")
@@ -102,7 +103,7 @@ class RoutineDeviceWatcher(private val context: Context) {
             }
         }
         try {
-            context.registerReceiver(r, IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), Context.RECEIVER_EXPORTED)
+            ContextCompat.registerReceiver(context, r, IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), ContextCompat.RECEIVER_EXPORTED)
             bluetooth = r
         } catch (e: Exception) {
             Log.w(TAG, "bluetooth receiver not registered: ${e.javaClass.simpleName}")

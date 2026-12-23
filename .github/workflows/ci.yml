@@ -30,7 +30,30 @@ jobs:
 
       # lintRelease catches checks that only fail in a release build; it needs no signing key.
       - name: Unit tests, lint and debug build
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug --console=plain
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug --console=plain 2>&1 | tee /tmp/gradle.log
+
+      - name: Report Gradle failure summary
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          log = pathlib.Path("/tmp/gradle.log")
+          if not log.exists():
+              print("::error::gradle.log missing")
+              raise SystemExit(0)
+          lines = log.read_text(errors="replace").splitlines()
+          picked = [
+              l for l in lines
+              if any(k in l for k in ("e: ", "Error:", "Exception", "FAILED", "FAILURE:", "* What went wrong:", "> Could not", "> Compilation error", "> There were failing tests", "Lint found", "errors,", "Test ", "assert"))
+          ]
+          tail = lines[-25:]
+          summary = (picked[-20:] if picked else tail)
+          for line in summary[:10]:
+              safe = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:500]
+              print(f"::error title=Gradle::{safe}")
+          PY
 
       - name: Verify debug APK artifact and metadata
         if: success()

@@ -112,7 +112,7 @@ class SmsTool(
          * The "(0)" of "+44 (0)20 …" is not dialled, and a dotted number needs [MIN_DOTTED] digits ("3.5" is not one).
          */
         fun normalizeNumber(s: String): String? {
-            val t = s.trim()
+            val t = com.phoneuse.i18n.Digits.toAsciiDigits(s).trim()
             if (!NUMBER.matches(t)) return null
             val abroad = t.startsWith("+")
             val digits = (if (abroad) TRUNK_ZERO.replace(t, "") else t).filter { it.isDigit() }

@@ -250,12 +250,10 @@ object TreeCompressor {
         return h
     }
 
-    private val DIGIT = Regex("[0-9]")
-
-    /** Short labels change on their own when they hold a clock, a counter or a speed; their digits do not count. */
+    /** Short labels change on their own when they hold a clock, a counter or a speed; their digits (ASCII, Persian, Arabic-Indic) do not count. */
     private fun stableLabel(raw: String): String {
         val t = normalize(raw)
-        return if (t.length <= VOLATILE_LABEL) DIGIT.replace(t, "0") else t
+        return if (t.length <= VOLATILE_LABEL) com.phoneuse.i18n.Digits.replaceDigits(t, '0') else t
     }
 
     private const val VOLATILE_LABEL = 16

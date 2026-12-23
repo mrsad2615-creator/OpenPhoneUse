@@ -8,10 +8,13 @@ package com.phoneuse.screen
  * activities, only the status bar left) is busy too: it is a transition, not a page. Our own app in front is not.
  */
 object ScreenBusy {
-    private val LOADING_WORDS = listOf("로딩", "불러오는 중", "loading")
+    private val LOADING_WORDS = listOf(
+        "로딩", "불러오는 중", "loading",
+        "در حال بارگذاری", "بارگذاری", "لطفاً صبر کنید", "لطفا صبر کنید", "در حال اتصال", "در حال پردازش", "در حال دریافت",
+    )
 
     /** A loading label is short; longer text is content. */
-    private const val MAX_LABEL = 20
+    private const val MAX_LABEL = 24
 
     fun isBusy(snapshot: ScreenSnapshot): Boolean {
         if (snapshot.packageName == null) return !snapshot.ownAppInFront

@@ -74,7 +74,7 @@ class ScreenJournal {
         fun exactPrint(screen: CompressedScreen): Int = (screen.packageName + "\n" + screen.text).hashCode()
 
         fun fingerprint(screen: CompressedScreen): Int =
-            (screen.packageName + "\n" + screen.text.replace(Regex("[0-9]"), "")).hashCode()
+            (screen.packageName + "\n" + com.phoneuse.i18n.Digits.stripDigits(screen.text)).hashCode()
 
         /** [output] (a tool result) with [note] just before its screen tree, or at the end when it has none. */
         fun withNote(output: String, note: String): String {

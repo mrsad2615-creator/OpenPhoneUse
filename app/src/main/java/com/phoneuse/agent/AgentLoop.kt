@@ -1026,10 +1026,12 @@ class AgentLoop(
         val WORK_TOOLS = TIP_ACTIONS - setOf("open_app", "open_uri") + "delegate" + SwipePlan.NAME + RouteReplay.TOOL
 
         /** Fields whose input must never be kept, even as a label. */
-        val SECRET_FIELD = Regex("(?i)(?<![a-z])(otp|pin|passcode|password|passwd|cvc|cvv|code)(?![a-z])|인증|비밀번호|보안|코드")
+        val SECRET_FIELD = Regex(
+            "(?i)(?<![a-z])(otp|pin|passcode|password|passwd|pwd|cvc|cvv2?|code)(?![a-z])|인증|비밀번호|보안|코드|رمز(?!\\s*ارز)|گذرواژه|پین|کد\\s*(?:ت[اأ]یید|ورود|یکبار|ملی|امنیتی)|شماره\\s*کارت",
+        )
 
-        /** Never tipped: this app and the system UI. */
-        val NO_TIP_PACKAGES = setOf("com.phoneuse", "com.android.systemui")
+        /** Never tipped: this app (release or debug applicationId) and the system UI. */
+        val NO_TIP_PACKAGES = setOf("com.phoneuse", com.phoneuse.BuildConfig.APPLICATION_ID, "com.android.systemui")
         const val STEERING_PREFIX = "User instruction: "
         const val OMITTED_SCREENSHOT = "[earlier screenshot omitted]"
         const val PHOTO_MARK = HistoryBuilder.PHOTO_MARK

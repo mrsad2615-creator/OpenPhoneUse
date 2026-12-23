@@ -18,27 +18,44 @@ object Lang {
     @Volatile
     var arabic: Boolean = isArabic(Locale.getDefault())
 
+    @Volatile
+    var persian: Boolean = isPersian(Locale.getDefault())
+
     /** Follows [locales]' first language; called at startup and when the configuration changes. */
     fun update(locales: LocaleList) {
         val locale = locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
         korean = isKorean(locale)
         arabic = isArabic(locale)
+        persian = isPersian(locale)
     }
 
     fun isKorean(locale: Locale): Boolean = locale.language == "ko"
 
     fun isArabic(locale: Locale): Boolean = locale.language == "ar"
 
+    fun isPersian(locale: Locale): Boolean = locale.language == "fa" || locale.language == "fas" || locale.language == "per"
+
     /** The language's English name, for instructions to the model. */
-    val name: String get() = if (korean) "Korean" else if (arabic) "Arabic" else "English"
+    val name: String get() = when {
+        korean -> "Korean"
+        arabic -> "Arabic"
+        persian -> "Persian"
+        else -> "English"
+    }
 
     /** The language tag the model is told to answer in when the user's own words do not settle it. */
-    val tag: String get() = if (korean) "ko" else if (arabic) "ar" else "en"
+    val tag: String get() = when {
+        korean -> "ko"
+        arabic -> "ar"
+        persian -> "fa"
+        else -> "en"
+    }
 }
 
-/** [en], or [ko] when the app runs in Korean, or its Arabic text when it runs in Arabic (English if it has none). */
+/** [en], or [ko] when the app runs in Korean, or its Arabic/Persian text (English if it has none). */
 fun tr(en: String, ko: String): String = when {
     Lang.korean -> ko
     Lang.arabic -> ArabicStrings.translate(en)
+    Lang.persian -> PersianStrings.translate(en)
     else -> en
 }

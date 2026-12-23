@@ -288,14 +288,14 @@ class ToolExecutor(
     internal suspend fun resolvePanel(action: String) = device.panelPackage(action)
 
     internal suspend fun startPanel(action: String, pkg: String): Boolean {
-        if (startedPanel != null || startedApp != null || pkg == AccessibilityTreeReader.OWN_PACKAGE ||
+        if (startedPanel != null || startedApp != null || AccessibilityTreeReader.isOwnPackage(pkg) ||
             !com.phoneuse.model.StreamedLaunch.isPanel(action) || !device.openPanel(action, pkg)) return false
         startedPanel = action
         return true
     }
 
     internal suspend fun startLauncher(pkg: String): Boolean {
-        if (pkg == AccessibilityTreeReader.OWN_PACKAGE || startedApp != null || !device.launchApp(pkg, fresh = false)) return false
+        if (AccessibilityTreeReader.isOwnPackage(pkg) || startedApp != null || !device.launchApp(pkg, fresh = false)) return false
         startedApp = pkg
         return true
     }
@@ -1180,7 +1180,7 @@ class ToolExecutor(
         screen.fullLabels[i]?.let(::noDigits)?.takeIf { y in b.top until b.bottom && b.bottom - b.top < screen.displayHeight / ROW_SHARE }
     }
 
-    private fun noDigits(label: String?): String = label.orEmpty().replace(DIGITS, "")
+    private fun noDigits(label: String?): String = com.phoneuse.i18n.Digits.stripDigits(label.orEmpty())
 
     /**
      * [target]'s point pulled inside the control it hit when it landed on its very edge, where a touch is easily lost
@@ -1836,9 +1836,9 @@ class ToolExecutor(
         private const val SEND_SHOWN_CHARS = 2_000
         private const val CONTEXT_PREVIEW_CHARS = 80
         private const val LABEL_PREVIEW_CHARS = 120
-        /** A field named as a password or PIN; "암호화폐" (crypto) is not one. */
-        private val PASSWORD_FIELD = Regex(
-            """비밀\s*번호|암호(?!화)|패스워드|(?<![a-z])(password|passcode|passwd|pwd|pin)(?![a-z])""",
+        /** A field named as a password or PIN; "암호화폐" (crypto) and "رمز ارز" (crypto) are not one. */
+        internal val PASSWORD_FIELD = Regex(
+            """비밀\s*번호|암호(?!화)|패스워드|رمز\s*عبور|گذرواژه|رمز(?!\s*ارز)|پین|کد\s*(?:ت[اأ]یید|ورود|یکبار)|(?<![a-z])(password|passcode|passwd|pwd|pin)(?![a-z])""",
         )
         private val SPOT_KEYS = listOf("index", "x", "y", "x1", "y1")
         private const val UNSEEN = "you have not seen the screen yet, so element numbers and positions are guesses; choose on the screen below."
@@ -1846,7 +1846,7 @@ class ToolExecutor(
         /** Whitespace collapsed to single spaces, trimmed, lower case (comparing sent text with the user's words). */
         private fun norm(s: String) = s.replace(Regex("\\s+"), " ").trim().lowercase()
 
-        /** A phone number as people write it inside a sentence: digits with spaces, dashes, dots or brackets between them. */
+        /** A phone number as people write it inside a sentence: digits (ASCII/Persian/Arabic-Indic) with spaces, dashes, dots or brackets between them. */
         private val NUMBER_TOKEN = Regex("""\+?[0-9][0-9 ().\-]*[0-9]""")
 
         /**
@@ -1855,7 +1855,8 @@ class ToolExecutor(
          */
         private fun saysNumber(words: String, number: String): Boolean {
             val wanted = SmsTool.normalizeNumber(number) ?: return false
-            return NUMBER_TOKEN.findAll(words).any { token ->
+            val asciiWords = com.phoneuse.i18n.Digits.toAsciiDigits(words)
+            return NUMBER_TOKEN.findAll(asciiWords).any { token ->
                 SmsTool.normalizeNumber(token.value)?.let { ContactAdder.sameNumber(it, wanted) } == true
             }
         }
@@ -1879,10 +1880,9 @@ class ToolExecutor(
             return false
         }
 
-        private val SENSITIVE_FIELD = Regex(
-            """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|(?<![a-z])(cvc|cvv|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
+        internal val SENSITIVE_FIELD = Regex(
+            """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|شماره\s*کارت|کد\s*ملی|شماره\s*ملی|کد\s*امنیتی|تاریخ\s*انقضا|(?<![a-z])(cvc|cvv2?|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
         )
-        private val DIGITS = Regex("[0-9]")
 
         /** A row is less than this share of the screen's height (see [beside]). */
         private const val ROW_SHARE = 4

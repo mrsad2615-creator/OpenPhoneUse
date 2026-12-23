@@ -239,10 +239,11 @@ object AgentPrompt {
         append("\n- App language: ").append(Lang.name).append(".")
         p.callName.trim().takeIf { it.isNotEmpty() }?.let { append("\n- Call the user '").append(it.take(30)).append("'.") }
         append(
-            if (p.polite) {
-                "\n- Tone: polite. In Korean use 존댓말."
-            } else {
-                "\n- Tone: casual and friendly. In Korean use 반말."
+            when {
+                Lang.persian && p.polite -> "\n- Tone: polite. In Persian use natural polite phrasing (شما), standard ZWNJ (نیم‌فاصله), and keep technical identifiers/package names in English."
+                Lang.persian -> "\n- Tone: casual and friendly. In Persian use natural friendly phrasing (تو), standard ZWNJ (نیم‌فاصله), and keep technical identifiers/package names in English."
+                p.polite -> "\n- Tone: polite. In Korean use 존댓말."
+                else -> "\n- Tone: casual and friendly. In Korean use 반말."
             },
         )
         append(

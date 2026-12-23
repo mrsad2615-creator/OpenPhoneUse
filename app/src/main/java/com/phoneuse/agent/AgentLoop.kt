@@ -966,7 +966,7 @@ class AgentLoop(
         return at("x")?.let { x -> at("y")?.let { y -> x to y } }
     }
 
-    private companion object {
+    internal companion object {
         val POINT_TAPS = setOf("tap", "long_press")
 
         private val LINK_IN_LABEL = Regex("""(?i)(?:^[a-z][a-z\d+.-]*:\S*$|\b[a-z][a-z\d+.-]*://|\bandroid\.settings\.)""")

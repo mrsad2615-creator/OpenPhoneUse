@@ -43,15 +43,22 @@ jobs:
           if not log.exists():
               print("::error::gradle.log missing")
               raise SystemExit(0)
-          lines = log.read_text(errors="replace").splitlines()
+          lines = [l for l in log.read_text(errors="replace").splitlines() if not l.lstrip().startswith("w: ")]
           picked = [
               l for l in lines
-              if any(k in l for k in ("e: ", "Error:", "Exception", "FAILED", "FAILURE:", "* What went wrong:", "> Could not", "> Compilation error", "> There were failing tests", "Lint found", "errors,", "Test ", "assert"))
+              if any(k in l for k in ("e: ", "FAILED", "FAILURE:", "* What went wrong:", "> Could not", "> Compilation error", "> There were failing tests", "> Lint found", "Lint found", "Error:", "error:"))
           ]
-          tail = lines[-25:]
-          summary = (picked[-20:] if picked else tail)
-          for line in summary[:10]:
-              safe = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:500]
+          # Also include up to 15 lines after FAILURE: if present
+          fail_idx = next((i for i, l in enumerate(lines) if l.startswith("FAILURE:")), None)
+          ctx = lines[fail_idx:fail_idx + 15] if fail_idx is not None else lines[-15:]
+          combined = []
+          for l in (picked[-15:] + ctx):
+              if l.strip() and l not in combined:
+                  combined.append(l)
+          # Pack into <=10 annotations of <=400 chars each so nothing gets dropped by GitHub's cap.
+          chunk_lines = [combined[i:i + 4] for i in range(0, len(combined), 4)][:10]
+          for ch in chunk_lines:
+              safe = "\n".join(ch).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:1000]
               print(f"::error title=Gradle::{safe}")
           PY
 

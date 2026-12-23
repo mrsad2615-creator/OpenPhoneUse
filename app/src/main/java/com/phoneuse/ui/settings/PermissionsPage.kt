@@ -7,8 +7,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -112,6 +114,26 @@ internal fun PermissionsPage(
         val (core, features) = permissions.partition { !it.key.optional }
         Section(tr("Phone access", "폰 접근"))
         Group { core.forEachIndexed { i, p -> PermissionRow(p, i == 0, grant, revoke) } }
+        if (com.phoneuse.phone.MiuiDevice.isMiui()) {
+            Section(tr("MIUI / HyperOS background protection", "MIUI / HyperOS 백그라운드 보호"))
+            Group {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        tr("Autostart, No restrictions & Lock in Recents", "자동 시작, 배터리 제한 없음, 최근 앱 잠금"),
+                        fontSize = 14.5.sp, lineHeight = 20.sp, color = c.text,
+                    )
+                    Text(
+                        tr("MIUI frequently stops Accessibility services and background tasks. Enable Autostart, choose ‘No restrictions’ under Battery saver, allow background pop-up windows if you use floating mode, and lock OpenPhoneUse in Recents.", "MIUI는 접근성 서비스와 백그라운드 작업을 자주 종료해요. 자동 시작을 켜고 배터리 절약을 ‘제한 없음’으로 바꾸며, 플로팅 모드를 쓰면 백그라운드 팝업을 허용하고 최근 앱에서 잠가 주세요."),
+                        Modifier.padding(top = 4.dp, bottom = 10.dp),
+                        fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChipButton(tr("Open Autostart", "자동 시작 열기"), { Permissions.openMiuiAutostart(context) }, kind = ChipKind.PRIMARY)
+                        ChipButton(tr("Open Battery", "배터리 설정 열기"), { Permissions.openMiuiBattery(context) })
+                    }
+                }
+            }
+        }
         Section(tr("Asked for when a feature needs it", "기능을 쓸 때 요청하는 권한"))
         Group {
             features.forEachIndexed { i, p -> PermissionRow(p, i == 0, grant, revoke) }

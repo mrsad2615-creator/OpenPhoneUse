@@ -75,12 +75,16 @@ class ChatCompletionsClient(
             try {
                 return send(body(instructions, input, tools, effort, usage), onTextDelta)
             } catch (e: ModelException) {
-                // Some models take no reasoning_effort, and some servers no stream_options (CLOVA Studio, or SambaNova
-                // refusing what it does not know): drop what the refusal names for the rest of the session, try again.
-                if (e.status != 400) throw e
+                // Some models take no reasoning_effort, and some servers no stream_options (CLOVA Studio, SambaNova,
+                // vLLM/llama.cpp returning 400 or 422): drop what the refusal names for the rest of the session, try again.
+                if (e.status != 400 && e.status != 422) throw e
                 val dropEffort = effort != null && rejectsEffort(e.message)
                 val dropUsage = usage && rejectsStreamOptions(e.message)
-                if (!dropEffort && !dropUsage) throw e
+                if (!dropEffort && !dropUsage) {
+                    val friendly = friendlyUnsupportedError(e.status, e.message)
+                    if (friendly != null) throw ModelException(e.status, friendly, retryable = false)
+                    throw e
+                }
                 if (dropEffort) {
                     noEffort += effortKey()
                     effort = null
@@ -216,7 +220,17 @@ class ChatCompletionsClient(
         try {
             return withContext(Dispatchers.IO) { cancellable(request, onTextDelta) }
         } catch (e: ModelException) {
-            if (e.status == 401 || e.status == 403) throw ModelException(e.status, keyRefused(e.status, e.message))
+            if (e.status == 401 || e.status == 403) throw ModelException(e.status, keyRefused(e.status, e.message), retryable = false)
+            if (e.status == 404 && looksLikeModelNotFound(e.message)) {
+                throw ModelException(
+                    e.status,
+                    tr(
+                        "The requested model was not found on this server. Check the model name or refresh the list.",
+                        "요청한 모델을 이 서버에서 찾지 못했어요. 모델 이름을 확인하거나 목록을 새로고침해 주세요.",
+                    ),
+                    retryable = false,
+                )
+            }
             throw e
         }
     }
@@ -378,6 +392,39 @@ class ChatCompletionsClient(
     companion object {
         /** [raw] with every whitespace and zero-width character removed; see the constructor. */
         internal fun cleanKey(raw: String): String = raw.filterNot { it.isWhitespace() || it in "\u200B\u200C\u200D\uFEFF" }
+
+        /** Classifies HTTP 400/422 errors for missing tool calling or vision support on compatible/local servers. */
+        internal fun friendlyUnsupportedError(status: Int?, message: String?): String? {
+            if (status != 400 && status != 422) return null
+            val m = message?.lowercase().orEmpty()
+            val noTools = ("tool" in m || "function" in m) && (
+                "not support" in m || "doesn't support" in m || "does not support" in m ||
+                    "unsupported" in m || "no endpoints found that support tool" in m ||
+                    "tool calling" in m || "enable-auto-tool-choice" in m
+                )
+            if (noTools) {
+                return tr(
+                    "This model doesn't support tool calling, which is required to control the phone. Pick a tool-calling model.",
+                    "이 모델은 폰 조작에 필요한 도구 호출(tool calling)을 지원하지 않아요. 도구 호출을 지원하는 모델을 선택해 주세요.",
+                )
+            }
+            val noVision = ("image" in m || "vision" in m || "multimodal" in m || "image_url" in m) && (
+                "not support" in m || "doesn't support" in m || "does not support" in m ||
+                    "unsupported" in m || "cannot process image" in m || "not a vision model" in m
+                )
+            if (noVision) {
+                return tr(
+                    "This model doesn't support image input. Switch to a vision model or turn off screenshots.",
+                    "이 모델은 이미지 입력을 지원하지 않아요. 비전 모델을 선택하거나 스크린샷 전송을 꺼 주세요.",
+                )
+            }
+            return null
+        }
+
+        internal fun looksLikeModelNotFound(message: String?): Boolean {
+            val m = message?.lowercase().orEmpty()
+            return m.isEmpty() || "model" in m || "not found" in m || "does not exist" in m
+        }
 
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         private const val ERROR_BODY_LIMIT = 500

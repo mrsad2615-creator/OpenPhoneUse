@@ -39,7 +39,7 @@ internal object ModelRetry {
         val status = e.status
         return when {
             status == null -> attempt < (if (e.afterOutput) 1 else NETWORK_RETRIES)
-            status == 429 || status >= 500 -> attempt < RATE_RETRIES
+            status == 408 || status == 429 || status >= 500 -> attempt < RATE_RETRIES
             else -> false
         }
     }
@@ -89,9 +89,10 @@ internal object ModelRetry {
 
     private const val OVERFLOW_EN = "This conversation got long, so I'll pick up fresh from your next request. Please send it again."
     private const val OVERFLOW_KO = "대화가 길어져서 다음 요청부터 새로 이어갈게요. 다시 보내 주세요."
+    private const val OVERFLOW_FA = "این گفتگو طولانی شده است؛ درخواست بعدی شما را در یک گفتگوی تازه ادامه می‌دهم. لطفاً دوباره بفرستید."
 
-    /** Whether a stored reply is the context-overflow failure, in either language. */
-    fun overflowNotice(text: String): Boolean = text.trim().let { it == OVERFLOW_EN || it == OVERFLOW_KO }
+    /** Whether a stored reply is the context-overflow failure, in English, Korean, or Persian. */
+    fun overflowNotice(text: String): Boolean = text.trim().let { it == OVERFLOW_EN || it == OVERFLOW_KO || it == OVERFLOW_FA }
 
     private val USAGE_CODES = setOf("usage_limit_reached", "usage_not_included", "insufficient_quota")
 }

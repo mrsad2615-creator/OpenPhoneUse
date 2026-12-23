@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import com.phoneuse.i18n.tr
+import com.phoneuse.phone.MiuiDevice
 import com.phoneuse.phone.PhoneUseNotificationListener
 import com.phoneuse.service.PhoneUseAccessibilityService
 
@@ -96,12 +97,18 @@ object Permissions {
         )
         PermissionKey.ASSISTANT -> PermissionStatus(
             key, tr("Default digital assistant", "기본 디지털 어시스턴트"), tr("Call it with the side button", "측면 버튼으로 바로 불러요"), assistantHeld(context),
-            tr("Galaxy: Settings › Advanced features › Side key › Press and hold › choose Wake digital assistant to call it with the side button.", "갤럭시: 설정 › 유용한 기능 › 측면 버튼 › 길게 누르기 › ‘디지털 어시스턴트 깨우기’를 고르면 측면 버튼으로 불러요."),
+            if (MiuiDevice.isMiui()) {
+                tr("POCO / MIUI: Settings › Additional settings › Gesture shortcuts › Launch Google Assistant (or Default apps › Assist app) to call it quickly.", "POCO / MIUI: 설정 › 추가 설정 › 제스처 단축키 › 디지털 어시스턴트 실행 (또는 기본 앱 › 어시스턴트 앱)에서 설정할 수 있어요.")
+            } else {
+                tr("Galaxy: Settings › Advanced features › Side key › Press and hold › choose Wake digital assistant to call it with the side button.", "갤럭시: 설정 › 유용한 기능 › 측면 버튼 › 길게 누르기 › ‘디지털 어시스턴트 깨우기’를 고르면 측면 버튼으로 불러요.")
+            },
         )
         PermissionKey.BATTERY -> PermissionStatus(
             key, tr("Battery optimization exemption", "배터리 최적화 예외"), tr("Long tasks won't be cut off midway", "긴 작업이 중간에 끊기지 않아요"),
             context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true,
-            null,
+            if (MiuiDevice.isMiui()) {
+                tr("On POCO / MIUI: set Battery saver to ‘No restrictions’, turn on Autostart, and lock OpenPhoneUse in Recents so Accessibility stays active.", "POCO / MIUI: 배터리 절약을 ‘제한 없음’으로 두고 자동 시작(Autostart)을 켠 뒤 최근 앱에서 잠가 두면 접근성이 유지돼요.")
+            } else null,
         )
         PermissionKey.MICROPHONE -> PermissionStatus(
             key, tr("Microphone", "마이크"), tr("Voice input, Skydive and Live", "음성 입력, Skydive, Live"), granted(context, Manifest.permission.RECORD_AUDIO), null,
@@ -158,6 +165,18 @@ object Permissions {
     fun openAppDetails(context: Context) {
         val pkg = Uri.parse("package:${context.packageName}")
         launch(context, listOf(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)))
+    }
+
+    /** Opens MIUI Autostart settings (with graceful fallback to app details). */
+    fun openMiuiAutostart(context: Context) {
+        val pkg = Uri.parse("package:${context.packageName}")
+        launch(context, MiuiDevice.autostartIntents(context) + Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+    }
+
+    /** Opens MIUI Battery saver per-app settings (with graceful fallback to app details). */
+    fun openMiuiBattery(context: Context) {
+        val pkg = Uri.parse("package:${context.packageName}")
+        launch(context, MiuiDevice.batterySaverIntents(context) + Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
     }
 
     /** Opens the system screen for [key]; the first intent that resolves wins. */

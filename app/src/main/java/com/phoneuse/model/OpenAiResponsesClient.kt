@@ -357,7 +357,7 @@ class OpenAiResponsesClient(
                     val text = try { response.body?.string().orEmpty() } catch (e: IOException) { "" }
                     val code = errorField(text, "type")?.takeIf { it in KNOWN_CODES } ?: errorField(text, "code") ?: errorField(text, "type")
                     throw ModelException(
-                        response.code, text.take(ERROR_BODY_LIMIT),
+                        response.code, redactSecrets(text.take(ERROR_BODY_LIMIT)),
                         retryAfterMs = retryAfterMs { response.header(it) }, code = code,
                     )
                 }
@@ -374,7 +374,7 @@ class OpenAiResponsesClient(
             }
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive() // a cancelled call surfaces as IOException
-            throw ModelException(null, "Network error: ${e.message}", afterOutput = listener.firstOutputNs != 0L, failure = ModelFailure.NETWORK)
+            throw ModelException(null, "Network error: ${redactSecrets(e.message.orEmpty())}", afterOutput = listener.firstOutputNs != 0L, failure = ModelFailure.NETWORK)
         }
     }
 
@@ -419,7 +419,7 @@ class OpenAiResponsesClient(
                 val err = failureError(event.data)
                 val message = (err?.get("message") as? JsonPrimitive)?.contentOrNull ?: event.data.take(ERROR_BODY_LIMIT)
                 val code = (err?.get("code") as? JsonPrimitive)?.contentOrNull ?: (err?.get("type") as? JsonPrimitive)?.contentOrNull
-                throw ModelException(null, message, code = code, afterOutput = listener.firstOutputNs != 0L)
+                throw ModelException(null, redactSecrets(message), code = code, afterOutput = listener.firstOutputNs != 0L)
             }
         }
         return null
@@ -674,5 +674,26 @@ class OpenAiResponsesClient(
 
         /** baseUrl|model pairs whose backend rejected encrypted reasoning; this session runs those without it. */
         val noReasoningCarry: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        private val SECRET_PATTERNS = listOf(
+            Regex("""(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}"""),
+            Regex("""\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{12,}\b"""),
+            Regex("""\bAIza[0-9A-Za-z_-]{20,}\b"""),
+            Regex("""\bgh[pousr]_[A-Za-z0-9]{16,}\b"""),
+        )
+
+        /** Redacts explicit keys (length >= 4) and recognizable bearer/API tokens from error messages. */
+        internal fun redactSecrets(text: String, explicitSecret: String? = null): String {
+            var out = if (!explicitSecret.isNullOrEmpty() && explicitSecret.length >= 4) {
+                text.replace(explicitSecret, "***")
+            } else {
+                text
+            }
+            out = SECRET_PATTERNS[0].replace(out) { "${it.groupValues[1]}***" }
+            for (i in 1 until SECRET_PATTERNS.size) {
+                out = SECRET_PATTERNS[i].replace(out, "***")
+            }
+            return out
+        }
     }
 }

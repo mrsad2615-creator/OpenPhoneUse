@@ -157,4 +157,20 @@ class ChatCompletionsErrorTest {
             assertFalse(e.retryable)
         }
     }
+
+    @Test fun redactsExplicitKeysAndTokenPatternsInErrorMessages() {
+        val explicit = "my-custom-token-42"
+        val out = OpenAiResponsesClient.redactSecrets(
+            "failed key=$explicit bearer=Bearer eyJhbGciOiJIUzI1NiJ9 sk-proj-abcdefghijklmnopqrstuvwxyz1234 AIzaSyD-abcdefghijklmnopqrstuvwxyz123456 ghp_1234567890abcdefghij",
+            explicit,
+        )
+        assertFalse(out.contains(explicit))
+        assertFalse(out.contains("eyJhbGciOiJIUzI1NiJ9"))
+        assertFalse(out.contains("sk-proj-"))
+        assertFalse(out.contains("AIzaSyD-"))
+        assertFalse(out.contains("ghp_"))
+        assertTrue(out.contains("Bearer ***"))
+        // Short strings (<4 chars) must not corrupt normal error prose.
+        assertEquals("bad key ok", OpenAiResponsesClient.redactSecrets("bad key ok", "ok"))
+    }
 }

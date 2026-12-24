@@ -14,7 +14,7 @@ class SecretInMemoryException(message: String) : IllegalArgumentException(messag
  */
 object MemorySecrets {
     private val secretWord = Regex(
-        """(?i)비밀\s*번호|비번|암호|패스워드|핀\s*번호|인증\s*번호|보안\s*코드|일회용|رمز\s*عبور|گذرواژه|رمز\s*یکبار\s*مصرف|رمز\s*پویا|رمز\s*دوم|رمز\s*ایستا|رمز(?!\s*ارز)|پین|کد\s*(?:ت[اأ]یید|ورود|یکبار|امنیتی|فعال[‌\s]*سازی)|شماره\s*کارت|شماره\s*شبا|تاریخ\s*انقضا|\b(?:password|passwd|pwd|passcode|pin|otp|cvc|cvv2?|iban|verification code|security code|one[- ]time code)\b""",
+        """(?i)비밀\s*번호|비번|암호|패스워드|핀\s*번호|인증\s*번호|보안\s*코드|일회용|رمز[\u200c\s]*عبور|گذرواژه|پس[\u200c\s]*ورد|رمز[\u200c\s]*یک[\u200c\s]*بار[\u200c\s]*مصرف|رمز[\u200c\s]*پویا|رمز[\u200c\s]*دوم|رمز[\u200c\s]*ایستا|رمز(?![\u200c\s]*ارز)|پین|کد[\u200c\s]*(?:ت[اأ]یید|ورود|یک[\u200c\s]*بار|امنیتی|احراز|فعال[\u200c\s]*سازی)|شماره[\u200c\s]*کارت|شماره[\u200c\s]*شبا|شماره[\u200c\s]*حساب|تاریخ[\u200c\s]*انقضا|\b(?:password|passwd|pwd|passcode|pin|otp|cvc|cvv2?|iban|verification code|security code|one[- ]time code)\b""",
     )
 
     /** A value next to the word: 4+ digits, or "word: value" / "word is value" with a digit or 6+ characters. */
@@ -22,15 +22,19 @@ object MemorySecrets {
         """\d{4,}|(?i)(?:[:=]|\bis\b|(?:는|은|이|가|من|شما)\s|است)\s*\S*\d\S*|[:=]\s*\S{6,}""",
     )
 
+    private val apiKeyOrToken = Regex(
+        """\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{20,}\b|\bAIza[0-9A-Za-z_-]{30,}\b|\bgh[pousr]_[A-Za-z0-9]{20,}\b|(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{20,}""",
+    )
+
     private val cardLike = Regex("""(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)""")
     private val rrn = Regex("""(?<!\d)(\d{2})(\d{2})(\d{2})\s*-?\s*([1-8])\d{6}(?!\d)""")
     private val iranianIban = Regex("""(?i)(?<![A-Z0-9])IR(?:[\s-]?\d){24}(?!\d)""")
-    private val nationalIdContext = Regex("""(?i)کد\s*ملی|شماره\s*ملی|national[\s_-]*id""")
+    private val nationalIdContext = Regex("""(?i)کد[\u200c\s]*ملی|شماره[\u200c\s]*ملی|national[\s_-]*id""")
     private val tenDigits = Regex("""(?<!\d)\d{10}(?!\d)""")
 
     /** Why [text] may not be remembered, or null when it may. */
     fun refusal(text: String): String? {
-        val normalized = Digits.toAsciiDigits(text)
+        val normalized = Digits.normalizeForMatch(text)
         return when {
             rrn.findAll(normalized).any { m -> plausibleBirth(m.groupValues[2], m.groupValues[3]) } ||
                 (nationalIdContext.containsMatchIn(normalized) && tenDigits.findAll(normalized).any { validIranianNationalId(it.value) }) ->
@@ -47,6 +51,11 @@ object MemorySecrets {
                 tr(
                     "Not remembered: it contains a card number. Memories are plain text sent to the model, so card numbers are never kept",
                     "기억하지 않았어요: 카드 번호가 들어 있어요. 기억은 암호화되지 않고 모델에게 보내지므로 카드 번호는 저장하지 않아요",
+                )
+            apiKeyOrToken.containsMatchIn(normalized) ->
+                tr(
+                    "Not remembered: it looks like an API key or access token. Memories are plain text sent to the model, so credentials are never kept",
+                    "기억하지 않았어요: API 키나 액세스 토큰으로 보여요. 기억은 암호화되지 않고 모델에게 보내지므로 인증 정보는 저장하지 않아요",
                 )
             secretWord.containsMatchIn(normalized) && secretValue.containsMatchIn(normalized) ->
                 tr(

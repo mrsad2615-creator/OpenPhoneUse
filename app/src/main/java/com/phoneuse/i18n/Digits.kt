@@ -86,4 +86,39 @@ object Digits {
         }
         return String(out)
     }
+
+    /**
+     * Normalizes text for security/pattern matching without mutating stored user content:
+     * converts Persian/Arabic-Indic digits to ASCII, Arabic keyboard variants (`ك`/`ي`/`ى`/`أ`/`إ`/`ة`)
+     * to Persian forms (`ک`/`ی`/`ا`/`ه`), and non-breaking spaces (`U+00A0`) to regular spaces.
+     */
+    fun normalizeForMatch(text: String): String {
+        var needsCopy = false
+        for (i in text.indices) {
+            val ch = text[i]
+            if (ch in '\u06F0'..'\u06F9' || ch in '\u0660'..'\u0669' ||
+                ch == '\u0643' || ch == '\u064A' || ch == '\u0649' ||
+                ch == '\u0623' || ch == '\u0625' || ch == '\u0629' || ch == '\u00A0'
+            ) {
+                needsCopy = true
+                break
+            }
+        }
+        if (!needsCopy) return text
+        val out = CharArray(text.length)
+        for (i in text.indices) {
+            val ch = text[i]
+            out[i] = when (ch) {
+                in '\u06F0'..'\u06F9' -> ('0' + (ch - '\u06F0'))
+                in '\u0660'..'\u0669' -> ('0' + (ch - '\u0660'))
+                '\u0643' -> '\u06A9' // ك -> ک
+                '\u064A', '\u0649' -> '\u06CC' // ي / ى -> ی
+                '\u0623', '\u0625' -> '\u0627' // أ / إ -> ا
+                '\u0629' -> '\u0647' // ة -> ه
+                '\u00A0' -> ' '
+                else -> ch
+            }
+        }
+        return String(out)
+    }
 }

@@ -992,7 +992,7 @@ class ToolExecutor(
      * "show password" toggle or a custom PIN pad. Only the user types into it.
      */
     private fun isPasswordField(node: UiNode): Boolean {
-        val hay = listOfNotNull(node.hint, node.contentDescription, node.viewId).joinToString(" ").lowercase()
+        val hay = com.phoneuse.i18n.Digits.normalizeForMatch(listOfNotNull(node.hint, node.contentDescription, node.viewId).joinToString(" ")).lowercase()
         return PASSWORD_FIELD.containsMatchIn(hay)
     }
 
@@ -1017,7 +1017,7 @@ class ToolExecutor(
      * names the field (hint, description, view id), never by what is typed in it (a draft may mention "카드번호").
      */
     private fun isSensitiveField(node: UiNode): Boolean {
-        val hay = listOfNotNull(node.hint, node.contentDescription, node.viewId).joinToString(" ").lowercase()
+        val hay = com.phoneuse.i18n.Digits.normalizeForMatch(listOfNotNull(node.hint, node.contentDescription, node.viewId).joinToString(" ")).lowercase()
         return SENSITIVE_FIELD.containsMatchIn(hay)
     }
 
@@ -1838,7 +1838,7 @@ class ToolExecutor(
         private const val LABEL_PREVIEW_CHARS = 120
         /** A field named as a password or PIN; "암호화폐" (crypto) and "رمز ارز" (crypto) are not one. */
         internal val PASSWORD_FIELD = Regex(
-            """비밀\s*번호|암호(?!화)|패스워드|رمز\s*عبور|گذرواژه|رمز(?!\s*ارز)|پین|کد\s*(?:ت[اأ]یید|ورود|یکبار)|(?<![a-z])(password|passcode|passwd|pwd|pin)(?![a-z])""",
+            """(?i)비밀\s*번호|암호(?!화)|패스워드|رمز[\u200c\s]*عبور|گذرواژه|پس[\u200c\s]*ورد|رمز(?![\u200c\s]*ارز)|پین|کد[\u200c\s]*(?:ت[اأ]یید|ورود|یک[\u200c\s]*بار|امنیتی|احراز)|(?<![a-z])(password|passcode|passwd|pwd|pin)(?![a-z])""",
         )
         private val SPOT_KEYS = listOf("index", "x", "y", "x1", "y1")
         private const val UNSEEN = "you have not seen the screen yet, so element numbers and positions are guesses; choose on the screen below."
@@ -1881,7 +1881,7 @@ class ToolExecutor(
         }
 
         internal val SENSITIVE_FIELD = Regex(
-            """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|شماره\s*کارت|شماره\s*شبا|کد\s*ملی|شماره\s*ملی|کد\s*امنیتی|تاریخ\s*انقضا|رمز\s*ایستا|(?<![a-z])(cvc|cvv2?|iban|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
+            """(?i)카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|شماره[\u200c\s]*کارت|شماره[\u200c\s]*شبا|شماره[\u200c\s]*حساب|کد[\u200c\s]*ملی|شماره[\u200c\s]*ملی|کد[\u200c\s]*امنیتی|تاریخ[\u200c\s]*انقضا|رمز[\u200c\s]*ایستا|(?<![a-z])(cvc|cvv2?|iban|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
         )
 
         /** A row is less than this share of the screen's height (see [beside]). */

@@ -429,11 +429,11 @@ class ClaudeClient(
                 if (status == 401 || status == 403) {
                     ModelException(status, unauthorizedMessage, retryable = false)
                 } else {
-                    ModelException(status, errorMessage(cause))
+                    ModelException(status, OpenAiResponsesClient.redactSecrets(errorMessage(cause)))
                 }
             }
-            is AnthropicIoException -> ModelException(null, "Network error: ${cause.message}", failure = ModelFailure.NETWORK)
-            else -> ModelException(null, cause.message ?: cause.javaClass.simpleName)
+            is AnthropicIoException -> ModelException(null, "Network error: ${OpenAiResponsesClient.redactSecrets(cause.message.orEmpty())}", failure = ModelFailure.NETWORK)
+            else -> ModelException(null, OpenAiResponsesClient.redactSecrets(cause.message ?: cause.javaClass.simpleName))
         }
     }
 
@@ -508,11 +508,11 @@ class ClaudeClient(
             val status = e.statusCode()
             throw ModelException(
                 status,
-                if (status == 401 || status == 403) UNAUTHORIZED else (e.message ?: "HTTP $status").take(ERROR_BODY_LIMIT),
+                if (status == 401 || status == 403) UNAUTHORIZED else OpenAiResponsesClient.redactSecrets((e.message ?: "HTTP $status").take(ERROR_BODY_LIMIT)),
                 retryable = status != 401 && status != 403 && status != 404,
             )
         } catch (e: AnthropicIoException) {
-            throw ModelException(null, "Network error: ${e.message}", failure = ModelFailure.NETWORK)
+            throw ModelException(null, "Network error: ${OpenAiResponsesClient.redactSecrets(e.message.orEmpty())}", failure = ModelFailure.NETWORK)
         }
     }
 }

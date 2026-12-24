@@ -890,7 +890,7 @@ class AgentLoop(
         return when (call.name) {
             "type_text" -> {
                 val node = (args?.get("index") as? JsonPrimitive)?.intOrNull?.let { screen?.elements?.get(it) }
-                val hay = listOfNotNull(node?.hint, node?.contentDescription, node?.viewId).joinToString(" ")
+                val hay = com.phoneuse.i18n.Digits.normalizeForMatch(listOfNotNull(node?.hint, node?.contentDescription, node?.viewId).joinToString(" "))
                 if (node?.password == true || SECRET_FIELD.containsMatchIn(hay)) return null
                 val label = listOfNotNull(node?.hint, node?.contentDescription).firstOrNull { it.isNotBlank() }
                     ?: node?.viewId?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
@@ -1027,7 +1027,7 @@ class AgentLoop(
 
         /** Fields whose input must never be kept, even as a label. */
         val SECRET_FIELD = Regex(
-            "(?i)(?<![a-z])(otp|pin|passcode|password|passwd|pwd|cvc|cvv2?|iban|code)(?![a-z])|인증|비밀번호|보안|코드|رمز(?!\\s*ارز)|گذرواژه|پین|کد\\s*(?:ت[اأ]یید|ورود|یکبار|ملی|امنیتی)|شماره\\s*کارت|شماره\\s*شبا",
+            "(?i)(?<![a-z])(otp|pin|passcode|password|passwd|pwd|cvc|cvv2?|iban|code)(?![a-z])|인증|비밀번호|보안|코드|رمز(?![\\u200c\\s]*ارز)|گذرواژه|پس[\\u200c\\s]*ورد|پین|کد[\\u200c\\s]*(?:ت[اأ]یید|ورود|یک[\\u200c\\s]*بار|ملی|امنیتی|احراز)|شماره[\\u200c\\s]*(?:کارت|شبا|حساب|ملی)|تاریخ[\\u200c\\s]*انقضا",
         )
 
         /** Never tipped: this app (release or debug applicationId) and the system UI. */

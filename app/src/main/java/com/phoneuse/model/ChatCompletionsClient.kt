@@ -263,7 +263,7 @@ class ChatCompletionsClient(
                 acc.firstByteNs = System.nanoTime()
                 if (!response.isSuccessful) {
                     val text = try { response.body?.string().orEmpty() } catch (e: IOException) { "" }
-                    val msg = errorMessage(text).let { if (apiKey.length >= 4) it.replace(apiKey, "***") else it }
+                    val msg = OpenAiResponsesClient.redactSecrets(errorMessage(text), apiKey)
                     throw ModelException(
                         response.code,
                         msg,
@@ -286,7 +286,7 @@ class ChatCompletionsClient(
             }
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive() // a cancelled call surfaces as IOException
-            throw ModelException(null, "Network error: ${e.message}", failure = ModelFailure.NETWORK)
+            throw ModelException(null, "Network error: ${OpenAiResponsesClient.redactSecrets(e.message.orEmpty(), apiKey)}", failure = ModelFailure.NETWORK)
         }
     }
 
@@ -312,8 +312,10 @@ class ChatCompletionsClient(
             val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return false
             (obj["error"] as? JsonObject)?.let { err ->
                 val code = err.string("code") ?: err.string("type")
-                val msg = (err.string("message") ?: data.take(ERROR_BODY_LIMIT))
-                    .let { if (apiKey.length >= 4) it.replace(apiKey, "***") else it }
+                val msg = OpenAiResponsesClient.redactSecrets(
+                    err.string("message") ?: data.take(ERROR_BODY_LIMIT),
+                    apiKey,
+                )
                 val authErr = code == "invalid_api_key" || code == "authentication_error"
                 val permanent = authErr || code in NON_RETRYABLE_CODES
                 throw ModelException(if (authErr) 401 else null, msg, code = code, retryable = !permanent)
@@ -488,7 +490,7 @@ class ChatCompletionsClient(
                 http.newCall(request).execute().use { response ->
                     val body = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
-                        val msg = errorMessage(body).let { if (apiKey.length >= 4) it.replace(apiKey, "***") else it }
+                        val msg = OpenAiResponsesClient.redactSecrets(errorMessage(body), apiKey)
                         if (response.code == 401 || response.code == 403) {
                             throw ModelException(response.code, endpoint.unauthorizedMessage, retryable = false)
                         }
@@ -510,7 +512,7 @@ class ChatCompletionsClient(
                         .distinct()
                 }
             } catch (e: IOException) {
-                throw ModelException(null, "Network error: ${e.message}", failure = ModelFailure.NETWORK)
+                throw ModelException(null, "Network error: ${OpenAiResponsesClient.redactSecrets(e.message.orEmpty(), apiKey)}", failure = ModelFailure.NETWORK)
             }
         }
     }

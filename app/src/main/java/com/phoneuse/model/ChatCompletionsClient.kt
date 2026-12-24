@@ -54,8 +54,6 @@ class ChatCompletionsClient(
     // a key no server accepts (#45). No real key contains whitespace, so drop it all.
     private val apiKey: String = cleanKey(rawApiKey)
 
-    private val json = Json { ignoreUnknownKeys = true }
-
     /** Which response each call came from, so a turn's calls go back as one assistant message. */
     private val callTurn = ConcurrentHashMap<String, Int>()
 
@@ -225,8 +223,8 @@ class ChatCompletionsClient(
                 throw ModelException(
                     e.status,
                     tr(
-                        "The requested model was not found on this server. Check the model name or refresh the list.",
-                        "요청한 모델을 이 서버에서 찾지 못했어요. 모델 이름을 확인하거나 목록을 새로고침해 주세요.",
+                        "The requested model or endpoint was not found on this server. Check the server address (e.g. /v1) and model name, or refresh the list.",
+                        "요청한 모델 또는 주소를 이 서버에서 찾지 못했어요. 서버 주소(예: /v1)와 모델 이름을 확인하거나 목록을 새로고침해 주세요.",
                     ),
                     retryable = false,
                 )
@@ -265,7 +263,13 @@ class ChatCompletionsClient(
                 acc.firstByteNs = System.nanoTime()
                 if (!response.isSuccessful) {
                     val text = try { response.body?.string().orEmpty() } catch (e: IOException) { "" }
-                    throw ModelException(response.code, errorMessage(text))
+                    val msg = errorMessage(text).let { if (apiKey.length >= 4) it.replace(apiKey, "***") else it }
+                    throw ModelException(
+                        response.code,
+                        msg,
+                        retryAfterMs = OpenAiResponsesClient.retryAfterMs { response.header(it) },
+                        code = errorCode(text),
+                    )
                 }
                 val source = response.body?.source() ?: throw ModelException(null, "stream ended early", failure = ModelFailure.STREAM_ENDED)
                 val parser = SseParser()
@@ -284,15 +288,6 @@ class ChatCompletionsClient(
             currentCoroutineContext().ensureActive() // a cancelled call surfaces as IOException
             throw ModelException(null, "Network error: ${e.message}", failure = ModelFailure.NETWORK)
         }
-    }
-
-    private fun errorMessage(body: String): String {
-        val parsed = runCatching { json.parseToJsonElement(body) }.getOrNull()
-        // Google answers with a list of errors, xAI and OpenAI with one object.
-        val root = (parsed as? JsonArray)?.firstOrNull() as? JsonObject ?: parsed as? JsonObject
-        val error = root?.get("error")
-        val message = (error as? JsonObject)?.string("message") ?: (error as? JsonPrimitive)?.contentOrNull
-        return (message ?: body).take(ERROR_BODY_LIMIT)
     }
 
     /** One streamed response: text, calls accumulated by index, usage, timings. */
@@ -315,7 +310,14 @@ class ChatCompletionsClient(
                 return true
             }
             val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return false
-            (obj["error"] as? JsonObject)?.let { throw ModelException(null, it.string("message") ?: data.take(ERROR_BODY_LIMIT)) }
+            (obj["error"] as? JsonObject)?.let { err ->
+                val code = err.string("code") ?: err.string("type")
+                val msg = (err.string("message") ?: data.take(ERROR_BODY_LIMIT))
+                    .let { if (apiKey.length >= 4) it.replace(apiKey, "***") else it }
+                val authErr = code == "invalid_api_key" || code == "authentication_error"
+                val permanent = authErr || code in NON_RETRYABLE_CODES
+                throw ModelException(if (authErr) 401 else null, msg, code = code, retryable = !permanent)
+            }
             (obj["usage"] as? JsonObject)?.let { u ->
                 val inTok = u.int("prompt_tokens")
                 val outTok = u.int("completion_tokens")
@@ -390,6 +392,32 @@ class ChatCompletionsClient(
     private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 
     companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        private val NON_RETRYABLE_CODES = setOf(
+            "context_length_exceeded", "insufficient_quota", "usage_limit_reached",
+            "usage_not_included", "model_not_found", "invalid_request_error",
+        )
+
+        private fun errorRoot(body: String): JsonObject? {
+            val parsed = runCatching { json.parseToJsonElement(body) }.getOrNull()
+            // Google answers with a list of errors, xAI and OpenAI with one object.
+            return (parsed as? JsonArray)?.firstOrNull() as? JsonObject ?: parsed as? JsonObject
+        }
+
+        private fun errorMessage(body: String): String {
+            val error = errorRoot(body)?.get("error")
+            val message = (error as? JsonObject)?.get("message")?.let { (it as? JsonPrimitive)?.contentOrNull }
+                ?: (error as? JsonPrimitive)?.contentOrNull
+            return (message ?: body).take(ERROR_BODY_LIMIT)
+        }
+
+        private fun errorCode(body: String): String? {
+            val error = errorRoot(body)?.get("error") as? JsonObject ?: return null
+            val code = (error["code"] as? JsonPrimitive)?.contentOrNull
+            val type = (error["type"] as? JsonPrimitive)?.contentOrNull
+            return code?.takeIf { it.isNotBlank() } ?: type?.takeIf { it.isNotBlank() }
+        }
+
         /** [raw] with every whitespace and zero-width character removed; see the constructor. */
         internal fun cleanKey(raw: String): String = raw.filterNot { it.isWhitespace() || it in "\u200B\u200C\u200D\uFEFF" }
 
@@ -400,7 +428,9 @@ class ChatCompletionsClient(
             val noTools = ("tool" in m || "function" in m) && (
                 "not support" in m || "doesn't support" in m || "does not support" in m ||
                     "unsupported" in m || "no endpoints found that support tool" in m ||
-                    "tool calling" in m || "enable-auto-tool-choice" in m
+                    "enable-auto-tool-choice" in m || "cannot call tool" in m ||
+                    "tools not allowed" in m || "does not accept tool" in m ||
+                    ("tool calling" in m && ("disabled" in m || "unavailable" in m || "not enabled" in m || "required" in m))
                 )
             if (noTools) {
                 return tr(
@@ -438,19 +468,43 @@ class ChatCompletionsClient(
         /** The ids a [Endpoint] lists at `GET models`, "models/" prefix removed. Blocking. */
         fun listModels(endpoint: Endpoint, rawApiKey: String, http: OkHttpClient): List<String> {
             val apiKey = cleanKey(rawApiKey)
-            val request = Request.Builder()
-                .url(endpoint.baseUrl + "models")
-                .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
-                .get()
-                .build()
+            val request = try {
+                Request.Builder()
+                    .url(endpoint.baseUrl + "models")
+                    .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
+                    .get()
+                    .build()
+            } catch (e: IllegalArgumentException) {
+                throw ModelException(
+                    null,
+                    tr(
+                        "Invalid server address. Check the URL (for example https://openrouter.ai/api/v1).",
+                        "서버 주소가 올바르지 않아요. URL을 확인해 주세요 (예: https://openrouter.ai/api/v1).",
+                    ),
+                    retryable = false,
+                )
+            }
             try {
                 http.newCall(request).execute().use { response ->
                     val body = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
-                        if (response.code == 401 || response.code == 403) throw ModelException(response.code, endpoint.unauthorizedMessage)
-                        throw ModelException(response.code, body.take(ERROR_BODY_LIMIT))
+                        val msg = errorMessage(body).let { if (apiKey.length >= 4) it.replace(apiKey, "***") else it }
+                        if (response.code == 401 || response.code == 403) {
+                            throw ModelException(response.code, endpoint.unauthorizedMessage, retryable = false)
+                        }
+                        throw ModelException(response.code, msg, retryable = response.code != 404, code = errorCode(body))
                     }
-                    val data = Json.parseToJsonElement(body).jsonObject["data"] as? JsonArray ?: return emptyList()
+                    val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+                        ?: throw ModelException(
+                            null,
+                            tr(
+                                "The server didn't return a valid JSON model list. Check the server address.",
+                                "서버가 올바른 JSON 모델 목록을 돌려주지 않았어요. 서버 주소를 확인해 주세요.",
+                            ),
+                            retryable = false,
+                            failure = ModelFailure.BAD_RESPONSE,
+                        )
+                    val data = root["data"] as? JsonArray ?: return emptyList()
                     return data.mapNotNull { (it as? JsonObject)?.get("id") as? JsonPrimitive }
                         .mapNotNull { it.contentOrNull?.removePrefix("models/")?.takeIf(String::isNotBlank) }
                         .distinct()

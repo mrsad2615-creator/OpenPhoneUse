@@ -299,9 +299,9 @@ class OpenAiResponsesClient(
                     if (it.code == ModelException.PLAN_USAGE_LIMIT) auth.onUsageLimit()
                     throw it
                 }
-                if (e.status == 403) throw ModelException(403, auth.unauthorizedMessage)
+                if (e.status == 403) throw ModelException(403, auth.unauthorizedMessage, retryable = false)
                 if (e.status != 401) throw e
-                if (refreshed || !auth.onUnauthorized(sent)) throw ModelException(401, auth.unauthorizedMessage)
+                if (refreshed || !auth.onUnauthorized(sent)) throw ModelException(401, auth.unauthorizedMessage, retryable = false)
                 refreshed = true
             }
         }

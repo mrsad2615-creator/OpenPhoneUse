@@ -427,7 +427,7 @@ class ClaudeClient(
             is AnthropicServiceException -> {
                 val status = cause.statusCode().takeIf { it >= 400 } ?: statusOf(cause.errorType().orElse(null))
                 if (status == 401 || status == 403) {
-                    ModelException(status, unauthorizedMessage)
+                    ModelException(status, unauthorizedMessage, retryable = false)
                 } else {
                     ModelException(status, errorMessage(cause))
                 }
@@ -506,7 +506,11 @@ class ClaudeClient(
             client.models().list(ModelListParams.builder().limit(100L).build()).data().map { it.id() }.filter { it.startsWith("claude") }
         } catch (e: AnthropicServiceException) {
             val status = e.statusCode()
-            throw ModelException(status, if (status == 401 || status == 403) UNAUTHORIZED else (e.message ?: "HTTP $status").take(ERROR_BODY_LIMIT))
+            throw ModelException(
+                status,
+                if (status == 401 || status == 403) UNAUTHORIZED else (e.message ?: "HTTP $status").take(ERROR_BODY_LIMIT),
+                retryable = status != 401 && status != 403 && status != 404,
+            )
         } catch (e: AnthropicIoException) {
             throw ModelException(null, "Network error: ${e.message}", failure = ModelFailure.NETWORK)
         }

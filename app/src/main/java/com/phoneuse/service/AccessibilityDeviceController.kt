@@ -134,6 +134,7 @@ class AccessibilityDeviceController(
         readScope.cancel()
     }
 
+    @Suppress("DEPRECATION") // recycle() reclaims native node pools on Android 12 (API 31/32).
     override suspend fun invalidateNodes() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             service().clearCache()
@@ -143,7 +144,13 @@ class AccessibilityDeviceController(
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching {
                     for (w in s.windows) {
-                        w.root?.let { runCatching { it.refresh() } }
+                        w.root?.let { root ->
+                            try {
+                                runCatching { root.refresh() }
+                            } finally {
+                                runCatching { root.recycle() }
+                            }
+                        }
                     }
                 }
             }
@@ -345,20 +352,29 @@ class AccessibilityDeviceController(
         return passThrough(x, y) { dispatch(point(x, y, LONG_PRESS_MS), LONG_PRESS_MS) }
     }
 
+    @Suppress("DEPRECATION") // recycle() reclaims native node pools on Android 12 (API 31/32).
     override suspend fun click(node: UiNode, long: Boolean): Boolean {
         val live = AccessibilityTreeReader(service()).resolve(node) ?: return false
         val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
-        var cur: AccessibilityNodeInfo? = live
-        for (depth in 0..CLICK_PARENT_DEPTH) {
-            val n = cur ?: return false
-            if (n.isEnabled && (if (long) n.isLongClickable else n.isClickable)) {
-                if (!n.isVisibleToUser) return false
-                overlay?.showTouch(node.bounds.centerX, node.bounds.centerY, long = long)
-                return n.performAction(action)
+        val walked = ArrayList<AccessibilityNodeInfo>(CLICK_PARENT_DEPTH + 1)
+        try {
+            var cur: AccessibilityNodeInfo? = live
+            for (depth in 0..CLICK_PARENT_DEPTH) {
+                val n = cur ?: return false
+                walked += n
+                if (n.isEnabled && (if (long) n.isLongClickable else n.isClickable)) {
+                    if (!n.isVisibleToUser) return false
+                    overlay?.showTouch(node.bounds.centerX, node.bounds.centerY, long = long)
+                    return n.performAction(action)
+                }
+                cur = n.parent
             }
-            cur = n.parent
+            return false
+        } finally {
+            if (android.os.Build.VERSION.SDK_INT < 33) {
+                for (n in walked) runCatching { n.recycle() }
+            }
         }
-        return false
     }
 
     override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): Boolean {

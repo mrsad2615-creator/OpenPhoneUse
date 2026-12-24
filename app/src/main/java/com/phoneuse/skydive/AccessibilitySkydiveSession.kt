@@ -211,10 +211,16 @@ internal class AccessibilitySkydiveSession(
     /** A frame without our bar ([paintUnderBar]). Android allows one screenshot per 333 ms and refuses protected apps. */
     private suspend fun capture(): ScreenFrame {
         var last = 0
+        val needsMutable = Build.VERSION.SDK_INT >= 34
         repeat(CAPTURE_TRIES) {
-            when (val shot = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { screenshot() } ?: Shot.Failed(-1)) {
+            when (val shot = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { screenshot(mutable = needsMutable) } ?: Shot.Failed(-1)) {
                 is Shot.Taken -> {
-                    seesThroughBar = paintUnderBar(shot.bitmap)
+                    seesThroughBar = try {
+                        paintUnderBar(shot.bitmap)
+                    } catch (e: Throwable) {
+                        shot.bitmap.recycle()
+                        throw e
+                    }
                     return ScreenFrame.scaled(shot.bitmap)
                 }
                 is Shot.Failed -> {
@@ -266,14 +272,15 @@ internal class AccessibilitySkydiveSession(
     }
 
     /** The whole display, or one window without anything above it (Android 14+). */
-    private suspend fun screenshot(window: Int? = null): Shot = suspendCancellableCoroutine { cont ->
+    private suspend fun screenshot(window: Int? = null, mutable: Boolean = false): Shot = suspendCancellableCoroutine { cont ->
         val callback =
             object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
                     val bitmap = screenshot.hardwareBuffer.use { buffer ->
                         runCatching {
                             val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                            hardware?.copy(Bitmap.Config.ARGB_8888, true).also { hardware?.recycle() }
+                            // Only the base canvas on Android 14+ needs mutability; Android 12 and window shots stay immutable.
+                            hardware?.copy(Bitmap.Config.ARGB_8888, mutable).also { hardware?.recycle() }
                         }.getOrNull()
                     }
                     if (cont.isActive) cont.resume(bitmap?.let(Shot::Taken) ?: Shot.Failed(-2)) else bitmap?.recycle()

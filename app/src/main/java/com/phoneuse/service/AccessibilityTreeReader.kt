@@ -51,25 +51,29 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             }
             if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
             val root = w.root ?: continue
-            val pkg = root.packageName?.toString()
-            val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
-            if (isOwnPackage(pkg)) {
-                if (isApp) ownApp = true
-                continue
-            }
-            if (w.isActive && activePackage == null) {
-                activePackage = pkg
-                activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
-            }
-            if (isApp && firstAppPackage == null) firstAppPackage = pkg
-            val above = covers.filter { it.first > w.layer }.flatMap { it.second }
-            val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
-            // App windows first (keeping their order), then system windows such as the status bar.
-            if (isApp) {
-                appRoots.add(node)
-            } else {
-                otherRoots.add(node)
-                systemIds.add(w.id)
+            try {
+                val pkg = root.packageName?.toString()
+                val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
+                if (isOwnPackage(pkg)) {
+                    if (isApp) ownApp = true
+                    continue
+                }
+                if (w.isActive && activePackage == null) {
+                    activePackage = pkg
+                    activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
+                }
+                if (isApp && firstAppPackage == null) firstAppPackage = pkg
+                val above = covers.filter { it.first > w.layer }.flatMap { it.second }
+                val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
+                // App windows first (keeping their order), then system windows such as the status bar.
+                if (isApp) {
+                    appRoots.add(node)
+                } else {
+                    otherRoots.add(node)
+                    systemIds.add(w.id)
+                }
+            } finally {
+                recycleLegacy(root)
             }
         }
         val packageName = activePackage ?: firstAppPackage
@@ -136,13 +140,17 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             for (i in 0 until n.childCount) {
                 if (budget.truncated) break
                 val c = n.getChild(i) ?: continue
-                // Off-region subtrees (including embedded WebViews) may be slow. Only an
-                // advisory preview may prune them. Always descend through unknown bounds.
-                if (previewAreas.isNotEmpty()) {
-                    val area = boundsOf(c)
-                    if (!area.isEmpty && previewAreas.none(area::intersects)) continue
+                try {
+                    // Off-region subtrees (including embedded WebViews) may be slow. Only an
+                    // advisory preview may prune them. Always descend through unknown bounds.
+                    if (previewAreas.isNotEmpty()) {
+                        val area = boundsOf(c)
+                        if (!area.isEmpty && previewAreas.none(area::intersects)) continue
+                    }
+                    children.add(convert(c, windowId, path + i, above, width, height, budget, previewAreas))
+                } finally {
+                    recycleLegacy(c)
                 }
-                children.add(convert(c, windowId, path + i, above, width, height, budget, previewAreas))
             }
         }
         var uncovered: Bounds? = null
@@ -198,14 +206,21 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         val window = service.windows.firstOrNull { it.id == node.windowId } ?: return null
         val root = window.root ?: return null
         if (Build.VERSION.SDK_INT < 33) {
-            runCatching { root.refresh() }
+            val refreshed = runCatching { root.refresh() }.getOrDefault(false)
+            if (!refreshed) {
+                recycleLegacy(root)
+                return null
+            }
         }
         var cur: AccessibilityNodeInfo? = root
         for (i in node.path) {
-            cur = cur?.getChild(i)
+            val prev = cur
+            cur = prev?.getChild(i)
+            if (prev !== root) recycleLegacy(prev)
             if (cur == null) break
         }
         if (cur != null && matchesAtPath(cur, node)) return cur
+        if (cur !== root) recycleLegacy(cur)
         return findByPosition(root, node, 0, MAX_SEARCH_DEPTH)?.first
     }
 
@@ -234,10 +249,28 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         if (depth >= maxDepth) return best
         for (i in 0 until n.childCount) {
             val c = n.getChild(i) ?: continue
-            val found = findByPosition(c, node, depth + 1, maxDepth) ?: continue
-            if (best == null || found.second > best.second) best = found
+            val found = findByPosition(c, node, depth + 1, maxDepth)
+            if (found == null) {
+                recycleLegacy(c)
+                continue
+            }
+            if (found.first !== c) recycleLegacy(c)
+            if (best == null || found.second > best.second) {
+                val prev = best?.first
+                if (prev != null && prev !== n) recycleLegacy(prev)
+                best = found
+            } else if (found.first !== n) {
+                recycleLegacy(found.first)
+            }
         }
         return best
+    }
+
+    @Suppress("DEPRECATION") // recycle() is a no-op on API 33+, still reclaims native node pools on Android 12.
+    private fun recycleLegacy(node: AccessibilityNodeInfo?) {
+        if (Build.VERSION.SDK_INT < 33 && node != null) {
+            runCatching { node.recycle() }
+        }
     }
 
     companion object {

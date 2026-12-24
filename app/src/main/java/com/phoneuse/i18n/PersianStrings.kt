@@ -191,6 +191,43 @@ object PersianStrings {
         Template(Regex("Attached only the first (\\d{1,9}) pages of the PDF")) {
             "فقط ${Digits.toPersianDigits(it.groupValues[1])} صفحه اول PDF پیوست شد"
         },
+        Template(Regex("Shortening the retention to ‘(.+)’ deletes (\\d{1,9}) older chats right away\\. This can't be undone\\.")) {
+            "کوتاه‌کردن مدت نگهداری به «${it.groupValues[1]}» باعث حذف فوری ${Digits.toPersianDigits(it.groupValues[2])} گفتگوی قدیمی‌تر می‌شود. این کار قابل بازگشت نیست."
+        },
+        Template(Regex("Couldn't find '(.+)' on the map\\. Try an address")) {
+            "«${it.groupValues[1]}» روی نقشه پیدا نشد. نشانی را امتحان کنید"
+        },
+        Template(Regex("Map search · (.+)")) { "جستجوی نقشه · ${it.groupValues[1]}" },
+        Template(Regex("Routines started by a notification or device that use the model wait at least (\\d{1,9}) minutes between runs\\.")) {
+            "روتین‌هایی که با اعلان یا رویداد دستگاه شروع می‌شوند و از مدل استفاده می‌کنند، بین هر اجرا حداقل ${Digits.toPersianDigits(it.groupValues[1])} دقیقه صبر می‌کنند."
+        },
+        Template(Regex("Model: (.+)\\. Change")) { "مدل: ${it.groupValues[1]}. تغییر" },
+        Template(Regex("Couldn't get a token \\(HTTP (\\d{3})(?:, (.+))?\\)")) {
+            val code = Digits.toPersianDigits(it.groupValues[1])
+            val detail = it.groupValues[2].takeIf { s -> s.isNotEmpty() }?.let { d -> "، $d" }.orEmpty()
+            "دریافت توکن ناموفق بود (HTTP $code$detail)"
+        },
+        Template(Regex("Sign-in server error \\(HTTP (\\d{3})(?:, (.+))?\\)")) {
+            val code = Digits.toPersianDigits(it.groupValues[1])
+            val detail = it.groupValues[2].takeIf { s -> s.isNotEmpty() }?.let { d -> "، $d" }.orEmpty()
+            "خطای سرور ورود (HTTP $code$detail)"
+        },
+        Template(Regex("Couldn't refresh the (.+) token\\. Please try again in a moment")) {
+            "تازه‌سازی توکن ${it.groupValues[1]} انجام نشد. کمی بعد دوباره تلاش کنید"
+        },
+        Template(Regex("You need to sign in to (.+) again \\(Connectors › Manage\\)")) {
+            "باید دوباره به ${it.groupValues[1]} وارد شوید (اتصال‌دهنده‌ها › مدیریت)"
+        },
+        Template(Regex("Send mail: (.+) · \"(.*)\" — \"(.*)\"")) {
+            "ارسال ایمیل: ${it.groupValues[1]} · «${it.groupValues[2]}» — «${it.groupValues[3]}»"
+        },
+        Template(Regex("Set photo #(\\d{1,9}) as my wallpaper")) {
+            "تنظیم عکس شماره ${Digits.toPersianDigits(it.groupValues[1])} به‌عنوان تصویر زمینه"
+        },
+        Template(Regex("Routine preview (.+)")) { "پیش‌نمایش روتین ${it.groupValues[1]}" },
+        Template(Regex("At start(.*)")) { "در زمان شروع${it.groupValues[1]}" },
+        Template(Regex("Select (.+)")) { "انتخاب ${it.groupValues[1]}" },
+        Template(Regex("Call (.+)")) { "تماس با ${it.groupValues[1]}" },
     )
 
     fun translate(en: String): String {
@@ -527,4 +564,5 @@ private val persianConfirm: Map<String, String> = mapOf(
     "Confirm change" to "تأیید تغییر",
     "This changes a phone setting. Go ahead?" to "این اقدام یکی از تنظیمات گوشی را تغییر می‌دهد. ادامه می‌دهید؟",
     "Continue" to "ادامه",
+    "Couldn't get a token because of a network error" to "به‌دلیل خطای شبکه توکن دریافت نشد",
 )

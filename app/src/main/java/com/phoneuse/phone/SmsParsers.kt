@@ -17,14 +17,17 @@ object SmsParsers {
 
     // Only treat ',', '٬' (U+066C), or '،' (U+060C) as thousands separators when adjacent to another digit;
     // a trailing comma followed by whitespace (e.g. "۱۲۳۴۵۶، لطفا...") must still mask the code.
+    // Match ASCII, Persian, Arabic-Indic, and fullwidth digits, including invisible/bidi/Tatweel chars between digits.
+    private const val DIGIT = """0-9\u06F0-\u06F9\u0660-\u0669\uFF10-\uFF19"""
+    private const val INVISIBLE = """\u200B\u200D\u200E\u200F\u061C\u0640\u00AD\uFEFF\u202A-\u202E\u2066-\u2069"""
     private val CODE = Regex(
-        """(?<![0-9\u06F0-\u06F9\u0660-\u0669])(?<![0-9\u06F0-\u06F9\u0660-\u0669][,٬،])[0-9\u06F0-\u06F9\u0660-\u0669]{4,8}(?![0-9\u06F0-\u06F9\u0660-\u0669])(?![,٬،][0-9\u06F0-\u06F9\u0660-\u0669])(?![원]|(?:\s*(?:تومان|ریال)))""",
+        """(?<![$DIGIT])(?<![$DIGIT][,٬،])[$DIGIT](?:[$INVISIBLE]*[$DIGIT]){3,7}(?![$DIGIT])(?![,٬،][$DIGIT])(?![원]|(?:\s*(?:تومان|ریال)))""",
     )
 
     /** True for a one-time code text (인증번호, OTP, کد تایید, رمز پویا...). */
     fun isVerification(text: String): Boolean = CODE_CONTEXT.containsMatchIn(Digits.normalizeForMatch(text))
 
-    /** In a one-time code text ([context] decides, e.g. title and text together), every 4–8 digit code (ASCII, Persian, or Arabic-Indic) becomes "●●●●●●"; other texts come back unchanged. */
+    /** In a one-time code text ([context] decides, e.g. title and text together), every 4–8 digit code (ASCII, Persian, Arabic-Indic, or fullwidth, even with invisible chars between digits) becomes "●●●●●●"; other texts come back unchanged. */
     fun maskCodes(text: String, context: String = text): String =
-        if (!isVerification(context)) text else CODE.replace(text) { "●".repeat(it.value.length) }
+        if (!isVerification(context)) text else CODE.replace(text) { m -> "●".repeat(m.value.count { it in '0'..'9' || it in '\u06F0'..'\u06F9' || it in '\u0660'..'\u0669' || it in '\uFF10'..'\uFF19' }) }
 }

@@ -420,6 +420,14 @@ class MessagingToolsTest {
         assertEquals(RiskCategory.DELETE, gate.confirms.single().first)
     }
 
+    @Test fun dismissAfterThirdPartyContentAlwaysAsks() {
+        gate.confirmResult = false
+        ex.userSaid("알림 지워줘")
+        ex.markThirdParty()
+        assertTrue(run("dismiss_notifications", """{"keys":["k1"],"user_authorized":true}""").output.startsWith("CANCELLED"))
+        assertEquals(RiskCategory.DELETE, gate.confirms.single().first)
+    }
+
     @Test fun smsSearchReturnsNewest() {
         val r = run("sms_search", """{"query":"승인","days":7}""")
         val (since, query, _) = sms.lastQuery!!

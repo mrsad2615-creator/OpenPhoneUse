@@ -37,6 +37,7 @@ data class RiskDeclaration(
 
         private val CATEGORIES: Map<String, RiskCategory?> =
             mapOf(NONE to null) + RiskCategory.entries.associateBy { it.name.lowercase() }
+        private val SPACES = Regex("\\s+")
 
         /**
          * The declaration in [args], whose names start with [prefix]. No risk means none. Throws [ArgException] for a
@@ -49,7 +50,7 @@ data class RiskDeclaration(
             val category = CATEGORIES[risk]
             val requested = args.bool(prefix + REQUESTED)
             val effect = (args[prefix + EFFECT] as? JsonPrimitive)?.takeIf { it.isString }?.content
-                ?.replace(Regex("\\s+"), " ")?.trim()?.take(EFFECT_CHARS)?.ifBlank { null }
+                ?.replace(SPACES, " ")?.trim()?.take(EFFECT_CHARS)?.ifBlank { null }
             return RiskDeclaration(category, effect?.takeIf { category != null }, requested == true, word(SCOPE) == "one")
         }
 

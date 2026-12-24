@@ -1,6 +1,7 @@
 package com.phoneuse.agent
 
 import com.phoneuse.model.InputItem
+import com.phoneuse.model.ToolSpec
 import com.phoneuse.risk.RiskCategory
 import com.phoneuse.screen.Bounds
 import com.phoneuse.screen.CompressedScreen
@@ -260,5 +261,55 @@ class RiskDeclarationTest {
         r.ex.observe()
         assertEquals("CANCELLED by user", r.ex.execute(delete(), screenOf(todo)).output)
         assertFalse(r.ex.userAsked(args("""{"user_authorized":true}""")))
+    }
+
+    @Test fun untrustedContentBlocksDeleteAndChangeConfirmationBypass() = runTest {
+        val screen = screenOf(todo)
+        // Current-run screen taint (observe) forces confirmation for both DELETE and CHANGE even with user_authorized=true.
+        val delRun = Rig(todo).apply { ex.userSaid("할 일에서 운동하기 지워줘"); ex.observe() }
+        assertEquals("CANCELLED by user", delRun.ex.execute(delete(), screen).output)
+        assertEquals(listOf(RiskCategory.DELETE), delRun.asked)
+        assertFalse(delRun.touched)
+
+        val delHist = Rig(todo, historyTainted = true).apply { ex.userSaid("할 일에서 운동하기 지워줘") }
+        assertEquals("CANCELLED by user", delHist.ex.execute(delete(), screen).output)
+        assertEquals(listOf(RiskCategory.DELETE), delHist.asked)
+        assertFalse(delHist.touched)
+
+        val s = snap(node("다크 모드", 100))
+        val chgRun = Rig(s).apply { ex.userSaid("다크 모드 켜줘"); ex.observe() }
+        assertEquals("CANCELLED by user", chgRun.ex.execute(call("tap", """{"index":1,"risk":"change","user_authorized":true}"""), screenOf(s)).output)
+        assertEquals(listOf(RiskCategory.CHANGE), chgRun.asked)
+        assertFalse(chgRun.touched)
+
+        val chgHist = Rig(s, historyTainted = true).apply { ex.userSaid("다크 모드 켜줘") }
+        assertEquals("CANCELLED by user", chgHist.ex.execute(call("tap", """{"index":1,"risk":"change","user_authorized":true}"""), screenOf(s)).output)
+        assertEquals(listOf(RiskCategory.CHANGE), chgHist.asked)
+        assertFalse(chgHist.touched)
+    }
+
+    @Test fun thirdPartyTaintBlocksMcpClaimCounts() = runTest {
+        var sawClaim: Boolean? = null
+        val connectors = object : ConnectorTools {
+            override val specs: List<ToolSpec> = emptyList()
+            override fun handles(name: String): Boolean = name == "mcp__demo__del"
+            override suspend fun call(name: String, args: JsonObject, gate: UserGate, claimCounts: Boolean): ToolResult {
+                sawClaim = claimCounts
+                return ToolResult("OK")
+            }
+        }
+        val clean = ToolExecutor(FakeDeviceController(listOf(todo)), FakeUserGate(), connectors = connectors).apply {
+            userSaid("delete draft")
+        }
+        clean.execute(call("mcp__demo__del", """{"risk":"delete","delete_scope":"one","user_authorized":true}"""), null)
+        assertEquals(true, sawClaim)
+
+        sawClaim = null
+        val tainted = ToolExecutor(FakeDeviceController(listOf(todo)), FakeUserGate(), connectors = connectors).apply {
+            userSaid("delete draft")
+            markThirdParty()
+        }
+        tainted.execute(call("mcp__demo__del", """{"risk":"delete","delete_scope":"one","user_authorized":true}"""), null)
+        assertEquals(false, sawClaim)
     }
 }

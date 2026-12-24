@@ -25,6 +25,7 @@ internal class MessagingModule(
     private val gate: UserGate,
     private val userFixed: (to: String, body: String) -> Boolean = { _, _ -> false },
     private val userAsked: (args: JsonObject) -> Boolean = { false },
+    private val tainted: () -> Boolean = { false },
 ) : ToolModule {
     override val specs: List<ToolSpec> get() = SPECS
 
@@ -48,7 +49,7 @@ internal class MessagingModule(
                         ?.map { (it as? JsonPrimitive)?.takeIf { p -> p !is JsonNull && p.isString }?.content ?: throw IllegalArgumentException("keys must be strings") }
                         ?: throw IllegalArgumentException("keys required")
                     if (keys.isEmpty()) throw IllegalArgumentException("keys is empty")
-                    val few = keys.distinct().size <= UNCONFIRMED_DISMISS && userAsked(args)
+                    val few = keys.distinct().size <= UNCONFIRMED_DISMISS && userAsked(args) && !tainted()
                     a.notifications!!.dismiss(keys) { few || gate.confirm(RiskCategory.DELETE, it) }
                 }
                 "sms_search" -> a.sms!!.search(args.str("query"), args.int("days") ?: DEFAULT_DAYS)

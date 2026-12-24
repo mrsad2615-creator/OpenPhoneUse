@@ -89,36 +89,46 @@ object Digits {
 
     /**
      * Normalizes text for security/pattern matching without mutating stored user content:
-     * converts Persian/Arabic-Indic digits to ASCII, Arabic keyboard variants (`ك`/`ي`/`ى`/`أ`/`إ`/`ة`)
-     * to Persian forms (`ک`/`ی`/`ا`/`ه`), and non-breaking spaces (`U+00A0`) to regular spaces.
+     * converts Persian/Arabic-Indic/fullwidth digits to ASCII, Arabic keyboard variants (`ك`/`ي`/`ى`/`أ`/`إ`/`ة`)
+     * to Persian forms (`ک`/`ی`/`ا`/`ه`), strips invisible zero-width/bidi format controls and Tatweel (`U+0640`)
+     * that can evade secret matchers, and turns non-breaking spaces (`U+00A0`) into regular spaces.
+     * ZWNJ (`U+200C`) is preserved because Persian patterns match it explicitly.
      */
     fun normalizeForMatch(text: String): String {
         var needsCopy = false
         for (i in text.indices) {
-            val ch = text[i]
-            if (ch in '\u06F0'..'\u06F9' || ch in '\u0660'..'\u0669' ||
-                ch == '\u0643' || ch == '\u064A' || ch == '\u0649' ||
-                ch == '\u0623' || ch == '\u0625' || ch == '\u0629' || ch == '\u00A0'
-            ) {
+            if (needsMatchNormalization(text[i])) {
                 needsCopy = true
                 break
             }
         }
         if (!needsCopy) return text
-        val out = CharArray(text.length)
+        val sb = StringBuilder(text.length)
         for (i in text.indices) {
             val ch = text[i]
-            out[i] = when (ch) {
-                in '\u06F0'..'\u06F9' -> ('0' + (ch - '\u06F0'))
-                in '\u0660'..'\u0669' -> ('0' + (ch - '\u0660'))
-                '\u0643' -> '\u06A9' // ك -> ک
-                '\u064A', '\u0649' -> '\u06CC' // ي / ى -> ی
-                '\u0623', '\u0625' -> '\u0627' // أ / إ -> ا
-                '\u0629' -> '\u0647' // ة -> ه
-                '\u00A0' -> ' '
-                else -> ch
+            when (ch) {
+                in '\u06F0'..'\u06F9' -> sb.append('0' + (ch - '\u06F0'))
+                in '\u0660'..'\u0669' -> sb.append('0' + (ch - '\u0660'))
+                in '\uFF10'..'\uFF19' -> sb.append('0' + (ch - '\uFF10'))
+                '\u0643' -> sb.append('\u06A9') // ك -> ک
+                '\u064A', '\u0649' -> sb.append('\u06CC') // ي / ى -> ی
+                '\u0623', '\u0625' -> sb.append('\u0627') // أ / إ -> ا
+                '\u0629' -> sb.append('\u0647') // ة -> ه
+                '\u00A0' -> sb.append(' ')
+                '\u200B', '\u200D', '\u200E', '\u200F', '\u061C', '\u0640', '\u00AD', '\uFEFF',
+                in '\u202A'..'\u202E', in '\u2066'..'\u2069',
+                -> Unit // drop invisible/bidi format controls and Tatweel
+                else -> sb.append(ch)
             }
         }
-        return String(out)
+        return sb.toString()
     }
+
+    private fun needsMatchNormalization(ch: Char): Boolean =
+        ch in '\u06F0'..'\u06F9' || ch in '\u0660'..'\u0669' || ch in '\uFF10'..'\uFF19' ||
+            ch == '\u0643' || ch == '\u064A' || ch == '\u0649' ||
+            ch == '\u0623' || ch == '\u0625' || ch == '\u0629' || ch == '\u00A0' ||
+            ch == '\u200B' || ch == '\u200D' || ch == '\u200E' || ch == '\u200F' ||
+            ch == '\u061C' || ch == '\u0640' || ch == '\u00AD' || ch == '\uFEFF' ||
+            ch in '\u202A'..'\u202E' || ch in '\u2066'..'\u2069'
 }

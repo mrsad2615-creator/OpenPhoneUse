@@ -21,7 +21,7 @@ internal object ToolRegistry {
             RoutineModule(d.routines),
             // show_card measures a places card from this run's get_location fix.
             ReplyModule { phone.lastLocation },
-            MessagingModule(d.messaging, d.gate, d.userFixedSend, d.userAsked),
+            MessagingModule(d.messaging, d.gate, d.userFixedSend, d.userAsked) { d.historyTainted || d.runTainted() },
             PlanModule(),
             ControlsModule(d.phone?.controls),
             PeopleModule(d.phone?.callLog, d.phone?.contactAdder, d.gate, d.userGaveContact),

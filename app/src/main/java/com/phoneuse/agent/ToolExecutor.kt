@@ -213,7 +213,7 @@ class ToolExecutor(
             device, gate, confirming, files, memory, phone, messaging, routines, connectors,
             runTainted = { runThirdParty }, historyTainted = historyTainted, screen = ScreenModule(), context = appContext,
             userFixedSend = ::userFixedSend, userAsked = ::userAsked, userNamed = ::userNamed,
-            userGaveContact = ::userGaveContact, claimCounts = { claimCounts() && !historyTainted },
+            userGaveContact = ::userGaveContact, claimCounts = { claimCounts() && !historyTainted && !runThirdParty },
         ),
     )
 
@@ -1228,13 +1228,14 @@ class ToolExecutor(
     ): Confirmation? {
         val declared = RiskDeclaration.parse(args)
         val category = declared.category ?: return null
-        val claimed = declared.requested && claimCounts() && tool !in TWO_FINGER_TOOLS
+        val claimed = declared.requested && claimCounts() && !historyTainted && !runThirdParty && tool !in TWO_FINGER_TOOLS
         val asks = when (category) {
             RiskCategory.MONEY, RiskCategory.SECURITY -> true
             RiskCategory.DELETE -> !(claimed && declared.singleUndoable)
             RiskCategory.SEND -> tool in TWO_FINGER_TOOLS || !userAuthorized(args, screen, index.takeIf { typed != null }, typed)
-            // Also in a routine the user saved: a setting it was made to change is not a surprise.
-            RiskCategory.CHANGE -> !declared.requested || helperCall
+            // A clean run or saved routine may apply a change it was made to perform; once untrusted
+            // content entered the conversation or current run, user_authorized cannot bypass confirmation.
+            RiskCategory.CHANGE -> !declared.requested || helperCall || historyTainted || runThirdParty
         }
         return if (asks) Confirmation(category, cardControl(tool, index, screen, typed), declared.effect) else null
     }
@@ -1844,7 +1845,7 @@ class ToolExecutor(
         private const val UNSEEN = "you have not seen the screen yet, so element numbers and positions are guesses; choose on the screen below."
 
         /** Whitespace collapsed to single spaces, trimmed, lower case (comparing sent text with the user's words). */
-        private fun norm(s: String) = s.replace(Regex("\\s+"), " ").trim().lowercase()
+        private fun norm(s: String) = s.replace(SPACES, " ").trim().lowercase()
 
         /** A phone number as people write it inside a sentence: digits (ASCII/Persian/Arabic-Indic) with spaces, dashes, dots or brackets between them. */
         private val NUMBER_TOKEN = Regex("""\+?[0-9][0-9 ().\-]*[0-9]""")

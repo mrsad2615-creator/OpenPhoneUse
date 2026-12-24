@@ -39,7 +39,14 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         }
         try {
             // What each window covers, for the windows below it.
-            val covers = windows.map { w -> w.layer to (if (coversBelow(w)) regionRects(w) else emptyList()) }
+            val covers = windows.mapNotNull { w ->
+                runCatching {
+                    w.layer to (if (coversBelow(w)) regionRects(w) else emptyList())
+                }.getOrElse {
+                    budget.markTruncated()
+                    null
+                }
+            }
             val appRoots = ArrayList<UiNode>()
             val otherRoots = ArrayList<UiNode>()
             val systemIds = HashSet<Int>()
@@ -49,33 +56,41 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
             var activeIsSystem = false
             var keyboard = false
             for (w in windows) {
+                val type = try {
+                    w.type
+                } catch (_: RuntimeException) {
+                    budget.markTruncated()
+                    continue
+                }
                 // The keyboard only matters as a flag; its keys would shift every element index.
-                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                if (type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                     keyboard = true
                     continue
                 }
-                if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                if (type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
                 val root = runCatching { w.root }.getOrNull() ?: continue
                 try {
                     val pkg = root.packageName?.toString()
-                    val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
+                    val isApp = type == AccessibilityWindowInfo.TYPE_APPLICATION
                     if (isOwnPackage(pkg)) {
                         if (isApp) ownApp = true
                         continue
                     }
+                    val layer = w.layer
+                    val id = w.id
                     if (w.isActive && activePackage == null) {
                         activePackage = pkg
-                        activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
+                        activeIsSystem = !isApp
                     }
                     if (isApp && firstAppPackage == null) firstAppPackage = pkg
-                    val above = covers.filter { it.first > w.layer }.flatMap { it.second }
-                    val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
+                    val above = covers.filter { it.first > layer }.flatMap { it.second }
+                    val node = convert(root, id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
                     // App windows first (keeping their order), then system windows such as the status bar.
                     if (isApp) {
                         appRoots.add(node)
                     } else {
                         otherRoots.add(node)
-                        systemIds.add(w.id)
+                        systemIds.add(id)
                     }
                 } catch (_: RuntimeException) {
                     budget.markTruncated()

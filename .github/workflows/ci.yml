@@ -28,11 +28,12 @@ jobs:
       # Also checks that gradle-wrapper.jar is an official Gradle release.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0.6.5.0.6.5.0
 
-      # lintRelease catches checks that only fail in a release build; it needs no signing key.
-      - name: Unit tests, lint and debug build
+      # lintRelease and unsigned assembleRelease verify R8 shrinking, release manifest, permissions,
+      # native libs, and resources without touching maintainer signing configuration or secrets.
+      - name: Unit tests, lint, debug and unsigned release builds
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug --console=plain 2>&1 | tee /tmp/gradle.log
+          ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease --console=plain 2>&1 | tee /tmp/gradle.log
 
       - name: Report Gradle failure summary
         if: failure()
@@ -62,16 +63,23 @@ jobs:
               print(f"::error title=Gradle::{safe}")
           PY
 
-      - name: Verify debug APK artifact and metadata
+      - name: Verify debug and unsigned release APK artifacts and metadata
         if: success()
         run: |
           set -euo pipefail
-          apk="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$apk"
-          mkdir -p dist-debug
-          cp "$apk" dist-debug/OpenPhoneUse-debug.apk
-          (cd dist-debug && sha256sum OpenPhoneUse-debug.apk > OpenPhoneUse-debug.apk.sha256)
           BUILD_TOOLS="$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)"
+
+          dbg_apk="app/build/outputs/apk/debug/app-debug.apk"
+          rel_apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$dbg_apk"
+          test -s "$rel_apk"
+
+          mkdir -p dist-debug dist-release-unsigned
+          cp "$dbg_apk" dist-debug/OpenPhoneUse-debug.apk
+          cp "$rel_apk" dist-release-unsigned/OpenPhoneUse-release-unsigned.apk
+          (cd dist-debug && sha256sum OpenPhoneUse-debug.apk > OpenPhoneUse-debug.apk.sha256)
+          (cd dist-release-unsigned && sha256sum OpenPhoneUse-release-unsigned.apk > OpenPhoneUse-release-unsigned.apk.sha256)
+
           {
             echo "artifact=OpenPhoneUse-debug.apk"
             echo "commit=${{ github.sha }}"
@@ -84,24 +92,78 @@ jobs:
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs dist-debug/OpenPhoneUse-debug.apk || true
           } > dist-debug/apk-metadata.txt
           cat dist-debug/apk-metadata.txt
+
+          {
+            echo "artifact=OpenPhoneUse-release-unsigned.apk"
+            echo "commit=${{ github.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "size_bytes=$(stat -c%s dist-release-unsigned/OpenPhoneUse-release-unsigned.apk)"
+            echo "sha256=$(cut -d' ' -f1 dist-release-unsigned/OpenPhoneUse-release-unsigned.apk.sha256)"
+            echo "--- aapt2 badging ---"
+            "$BUILD_TOOLS/aapt2" dump badging dist-release-unsigned/OpenPhoneUse-release-unsigned.apk | grep -E '^(package:|sdkVersion:|targetSdkVersion:|application-label:|uses-permission:|native-code:)' || true
+            echo "--- apksigner verify (expected unsigned) ---"
+            if "$BUILD_TOOLS/apksigner" verify --verbose dist-release-unsigned/OpenPhoneUse-release-unsigned.apk 2>&1; then
+              echo "signed=true"
+            else
+              echo "signed=false"
+            fi
+          } > dist-release-unsigned/apk-metadata.txt
+          cat dist-release-unsigned/apk-metadata.txt
+
           python3 - <<'PY'
-          import pathlib
-          lines = pathlib.Path("dist-debug/apk-metadata.txt").read_text(errors="replace").splitlines()
-          keep = [
-              l for l in lines
-              if l.startswith(("artifact=", "commit=", "ref=", "size_bytes=", "sha256=", "package:", "sdkVersion:", "targetSdkVersion:", "application-label:", "Verified using v2", "Signer #1 certificate DN:", "Signer #1 certificate SHA-256"))
-          ]
-          # Append compact APK archive breakdown (dex/lib/res totals) for reproducible size tracking.
-          import zipfile
-          with zipfile.ZipFile("dist-debug/OpenPhoneUse-debug.apk") as zf:
-              infos = zf.infolist()
-              dex_b = sum(i.file_size for i in infos if i.filename.endswith(".dex"))
-              lib_b = sum(i.file_size for i in infos if i.filename.startswith("lib/"))
-              res_b = sum(i.file_size for i in infos if i.filename.startswith("res/") or i.filename == "resources.arsc")
-              keep.append(f"breakdown=dex_uncompressed:{dex_b},lib_uncompressed:{lib_b},res_uncompressed:{res_b},entries:{len(infos)}")
-          chunk = "\n".join(keep[:20])
-          safe = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:1500]
-          print(f"::notice title=APK::{safe}")
+          import pathlib, zipfile
+
+          def emit(title, lines):
+              safe = "\n".join(lines).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:1500]
+              print(f"::notice title={title}::{safe}")
+
+          def archive_stats(apk_path):
+              with zipfile.ZipFile(apk_path) as zf:
+                  infos = zf.infolist()
+                  dex_b = sum(i.file_size for i in infos if i.filename.endswith(".dex"))
+                  dex_c = sum(i.compress_size for i in infos if i.filename.endswith(".dex"))
+                  lib_b = sum(i.file_size for i in infos if i.filename.startswith("lib/"))
+                  lib_c = sum(i.compress_size for i in infos if i.filename.startswith("lib/"))
+                  res_b = sum(i.file_size for i in infos if i.filename.startswith("res/") or i.filename == "resources.arsc")
+                  assets_b = sum(i.file_size for i in infos if i.filename.startswith("assets/"))
+                  abis = {}
+                  for i in infos:
+                      if i.filename.startswith("lib/") and i.filename.endswith(".so"):
+                          parts = i.filename.split("/")
+                          if len(parts) >= 3:
+                              abis[parts[1]] = abis.get(parts[1], 0) + i.file_size
+                  abi_str = ",".join(f"{k}:{v}" for k, v in sorted(abis.items()))
+                  top = sorted(infos, key=lambda x: x.file_size, reverse=True)[:5]
+                  top_str = ";".join(f"{i.filename}:{i.file_size}" for i in top)
+                  return [
+                      f"breakdown=dex:{dex_b}(c:{dex_c}),lib:{lib_b}(c:{lib_c}),res:{res_b},assets:{assets_b},entries:{len(infos)}",
+                      f"abis_uncompressed={abi_str}",
+                      f"top5={top_str}",
+                  ]
+
+          dbg_lines = pathlib.Path("dist-debug/apk-metadata.txt").read_text(errors="replace").splitlines()
+          dbg_core = [l for l in dbg_lines if l.startswith(("artifact=", "commit=", "size_bytes=", "sha256=", "package:", "sdkVersion:", "targetSdkVersion:", "application-label:", "native-code:"))]
+          dbg_core.extend(archive_stats("dist-debug/OpenPhoneUse-debug.apk"))
+          emit("DebugAPK", dbg_core)
+
+          dbg_cert = [l for l in dbg_lines if l.startswith(("Verified using v1", "Verified using v2", "Verified using v3", "Signer #1 certificate DN:", "Signer #1 certificate SHA-256", "Number of signers:"))]
+          emit("DebugCert", dbg_cert)
+
+          rel_lines = pathlib.Path("dist-release-unsigned/apk-metadata.txt").read_text(errors="replace").splitlines()
+          rel_core = [l for l in rel_lines if l.startswith(("artifact=", "commit=", "size_bytes=", "sha256=", "package:", "sdkVersion:", "targetSdkVersion:", "application-label:", "native-code:", "signed="))]
+          rel_core.extend(archive_stats("dist-release-unsigned/OpenPhoneUse-release-unsigned.apk"))
+          emit("ReleaseAPK", rel_core)
+
+          dbg_perms = sorted({l.split("name='")[1].split("'")[0] for l in dbg_lines if l.startswith("uses-permission: name='")})
+          rel_perms = sorted({l.split("name='")[1].split("'")[0] for l in rel_lines if l.startswith("uses-permission: name='")})
+          added = sorted(set(rel_perms) - set(dbg_perms))
+          removed = sorted(set(dbg_perms) - set(rel_perms))
+          emit("ReleasePerms", [
+              f"debug_count={len(dbg_perms)},release_count={len(rel_perms)}",
+              f"added_in_release={','.join(added) or 'none'}",
+              f"removed_in_release={','.join(removed) or 'none'}",
+              "release_perms=" + ",".join(p.replace("android.permission.", "") for p in rel_perms),
+          ])
           PY
 
       - name: Upload debug APK artifact
@@ -110,6 +172,15 @@ jobs:
         with:
           name: OpenPhoneUse-debug-apk
           path: dist-debug/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload unsigned release APK artifact
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OpenPhoneUse-release-unsigned-apk
+          path: dist-release-unsigned/
           retention-days: 30
           if-no-files-found: error
 

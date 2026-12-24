@@ -215,7 +215,7 @@ private fun FastToggle(on: Boolean, onChange: (Boolean) -> Unit) {
         ) {
             Icon(PuIcons.Bolt, null, tint = if (on) c.onPrimary else c.textSub, modifier = Modifier.size(12.dp))
             Spacer(Modifier.size(3.dp))
-            Text("Fast", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = if (on) c.onPrimary else c.textSub)
+            Text(tr("Fast", "Fast"), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = if (on) c.onPrimary else c.textSub)
         }
     }
 }

@@ -581,7 +581,12 @@ class AccessibilityDeviceController(
         val focused = runCatching { s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull() ?: return false
         try {
             val ownWindow = AccessibilityTreeReader.isOwnPackage(focused.packageName?.toString())
-            if (focused.isPassword || !focused.isEditable || ownWindow) return false
+            val focusedLabel = com.phoneuse.i18n.Digits.normalizeForMatch(
+                listOfNotNull(focused.hintText, focused.contentDescription, focused.viewIdResourceName).joinToString(" "),
+            )
+            val protectedLabel = com.phoneuse.agent.ToolExecutor.PASSWORD_FIELD.containsMatchIn(focusedLabel) ||
+                com.phoneuse.agent.ToolExecutor.SENSITIVE_FIELD.containsMatchIn(focusedLabel)
+            if (focused.isPassword || protectedLabel || !focused.isEditable || ownWindow) return false
             // Only the field that was tapped: a missed tap leaves focus where it was, and that field's text must not
             // be replaced.
             val fr = Rect()

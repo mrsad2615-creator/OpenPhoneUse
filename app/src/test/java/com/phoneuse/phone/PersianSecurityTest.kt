@@ -82,4 +82,15 @@ class PersianSecurityTest {
         assertNotNull(MemorySecrets.refusal("AIzaSyD-abcdefghijklmnopqrstuvwxyz123456"))
         assertNotNull(MemorySecrets.refusal("Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"))
     }
+
+    @Test fun masksZeroWidthBidiTatweelAndFullwidthObfuscatedSecrets() {
+        assertEquals("ک\u200Bد تایید: ●●●●●●", SmsParsers.maskCodes("ک\u200Bد تایید: 1\u200B2\u200B3\u200B4\u200B5\u200B6"))
+        assertEquals("کد تایید: ●●●●●●", SmsParsers.maskCodes("کد تایید: ۱\u200E۲\u200F۳\u0640۴\uFEFF۵\u00AD۶"))
+        assertEquals("کد تایید: ●●●●●●", SmsParsers.maskCodes("کد تایید: \uFF11\uFF12\uFF13\uFF14\uFF15\uFF16"))
+        assertEquals("O\u200BTP: \u202A●●●●", SmsParsers.maskCodes("O\u200BTP: \u202A9\u20668\u20697\u202C6"))
+        assertNotNull(MemorySecrets.refusal("s\u200Bk-proj-abcdefghijklmnopqrstuvwxyz1234"))
+        assertNotNull(MemorySecrets.refusal("b\u200Be\u200Ba\u200Brer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"))
+        assertNotNull(MemorySecrets.refusal("ک\u200Bد\u200B م\u200Bلی: \uFF10\uFF10\uFF18\uFF14\uFF15\uFF17\uFF15\uFF19\uFF14\uFF18"))
+        assertNotNull(MemorySecrets.refusal("رمز\u0640پویا: \uFF17\uFF14\uFF18\uFF12"))
+    }
 }

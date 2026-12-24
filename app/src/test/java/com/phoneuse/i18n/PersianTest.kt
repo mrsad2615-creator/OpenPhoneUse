@@ -116,11 +116,38 @@ class PersianTest {
         assertEquals("دسترسی «میکروفون» مجاز نشد", PersianStrings.translate("Microphone permission wasn't allowed"))
         assertEquals("۴ ابزار", PersianStrings.translate("4 tools"))
         assertEquals("OpenPhoneUse", PersianStrings.translate("OpenPhoneUse"))
+        assertEquals("سریع", PersianStrings.translate("Fast"))
+        assertEquals("مدل: GPT-5, حالت سریع. تغییر", PersianStrings.translate("Model: GPT-5, حالت سریع. Change"))
+        assertEquals("کوتاه‌کردن مدت نگهداری به «30 days» باعث حذف فوری ۴ گفتگوی قدیمی‌تر می‌شود. این کار قابل بازگشت نیست.",
+            PersianStrings.translate("Shortening the retention to ‘30 days’ deletes 4 older chats right away. This can't be undone."))
+        assertEquals("«تهران» روی نقشه پیدا نشد. نشانی را امتحان کنید",
+            PersianStrings.translate("Couldn't find 'تهران' on the map. Try an address"))
+        assertEquals("جستجوی نقشه · ولیعصر", PersianStrings.translate("Map search · ولیعصر"))
+        assertEquals("روتین‌هایی که با اعلان یا رویداد دستگاه شروع می‌شوند و از مدل استفاده می‌کنند، بین هر اجرا حداقل ۱۰ دقیقه صبر می‌کنند.",
+            PersianStrings.translate("Routines started by a notification or device that use the model wait at least 10 minutes between runs."))
+        assertEquals("دریافت توکن ناموفق بود (HTTP ۴۰۱، invalid_grant)",
+            PersianStrings.translate("Couldn't get a token (HTTP 401, invalid_grant)"))
+        assertEquals("خطای سرور ورود (HTTP ۵۰۳)", PersianStrings.translate("Sign-in server error (HTTP 503)"))
+        assertEquals("به‌دلیل خطای شبکه توکن دریافت نشد",
+            PersianStrings.translate("Couldn't get a token because of a network error"))
+        assertEquals("تازه‌سازی توکن Notion انجام نشد. کمی بعد دوباره تلاش کنید",
+            PersianStrings.translate("Couldn't refresh the Notion token. Please try again in a moment"))
+        assertEquals("باید دوباره به Gmail وارد شوید (اتصال‌دهنده‌ها › مدیریت)",
+            PersianStrings.translate("You need to sign in to Gmail again (Connectors › Manage)"))
+        assertEquals("ارسال ایمیل: a@b.com · «Hi» — «Body»",
+            PersianStrings.translate("Send mail: a@b.com · \"Hi\" — \"Body\""))
+        assertEquals("تنظیم عکس شماره ۲ به‌عنوان تصویر زمینه",
+            PersianStrings.translate("Set photo #2 as my wallpaper"))
+        assertEquals("پیش‌نمایش روتین صبح", PersianStrings.translate("Routine preview صبح"))
+        assertEquals("در زمان شروع · ۰۸:۰۰", PersianStrings.translate("At start · ۰۸:۰۰"))
+        assertEquals("انتخاب کافه", PersianStrings.translate("Select کافه"))
+        assertEquals("تماس با علی", PersianStrings.translate("Call علی"))
     }
 
     @Test fun normalizeForMatchHandlesArabicKeyboardAndNbsp() {
         assertEquals("کد ملی 0084575948", Digits.normalizeForMatch("كد ملي ٠٠٨٤٥٧٥٩٤٨"))
         assertEquals("شماره کارت 4111 1111", Digits.normalizeForMatch("شماره\u00a0كارت ۴۱۱۱\u00a0۱۱۱۱"))
+        assertEquals("کد\u200cتایید 1234", Digits.normalizeForMatch("ک\u200Bد\u200cت\u200Eای\u200Fی\u0640د \uFF11\uFF12\uFF13\uFF14\uFEFF\u00AD"))
         val plain = "hello world"
         assertSame(plain, Digits.normalizeForMatch(plain))
     }

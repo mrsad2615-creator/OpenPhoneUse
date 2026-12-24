@@ -78,7 +78,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
                         systemIds.add(w.id)
                     }
                 } catch (_: RuntimeException) {
-                    budget.truncated = true
+                    budget.markTruncated()
                 } finally {
                     recycleLegacy(root)
                 }
@@ -164,7 +164,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
                     }
                     children.add(convert(c, windowId, path + i, above, width, height, budget, previewAreas))
                 } catch (_: RuntimeException) {
-                    budget.truncated = true
+                    budget.markTruncated()
                 } finally {
                     recycleLegacy(c)
                 }

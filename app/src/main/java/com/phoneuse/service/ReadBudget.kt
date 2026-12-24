@@ -26,6 +26,11 @@ class ReadBudget(deadline: Long, private val maxNodes: Int = AccessibilityTreeRe
         if (d > deadline) deadline = d
     }
 
+    /** Marks the read incomplete (e.g. a window or node died mid-traversal). */
+    fun markTruncated() {
+        truncated = true
+    }
+
     /** Ends the read at its next node. */
     @Synchronized
     fun stop() {

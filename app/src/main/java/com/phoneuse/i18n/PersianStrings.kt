@@ -20,6 +20,9 @@ object PersianStrings {
             putAll(persianCardsAndScreens)
             putAll(persianSettingsExtra)
             putAll(persianErrorsExtra)
+            putAll(persianSettingsAll)
+            putAll(persianRoutinesAll)
+            putAll(persianFeaturesAll)
         }
     }
 
@@ -72,6 +75,121 @@ object PersianStrings {
         },
         Template(Regex("At start · (.+)")) {
             "در زمان شروع · ${Digits.toPersianDigits(it.groupValues[1])}"
+        },
+        // ---- usage & resets ----
+        Template(Regex("As of (\\d{1,9}) min ago")) { "${Digits.toPersianDigits(it.groupValues[1])} دقیقه پیش" },
+        Template(Regex("As of (\\d{1,9}) h ago")) { "${Digits.toPersianDigits(it.groupValues[1])} ساعت پیش" },
+        Template(Regex("As of (\\d{1,9}) days ago")) { "${Digits.toPersianDigits(it.groupValues[1])} روز پیش" },
+        Template(Regex("resets in (\\d{1,9}) min")) { "بازنشانی تا ${Digits.toPersianDigits(it.groupValues[1])} دقیقه دیگر" },
+        Template(Regex("resets in (\\d{1,9}) h")) { "بازنشانی تا ${Digits.toPersianDigits(it.groupValues[1])} ساعت دیگر" },
+        Template(Regex("resets in (\\d{1,9}) days")) { "بازنشانی تا ${Digits.toPersianDigits(it.groupValues[1])} روز دیگر" },
+        // ---- settings, connectors & auth ----
+        Template(Regex("(.+) rejected the saved key\\. Change it in Settings › AI models\\.")) {
+            "${it.groupValues[1]} کلید ذخیره‌شده را رد کرد. آن را در تنظیمات › مدل‌های هوش مصنوعی تغییر دهید."
+        },
+        Template(Regex("(\\d{1,9}) conversations · (\\d{1,9}) attachments")) {
+            "${Digits.toPersianDigits(it.groupValues[1])} گفتگو · ${Digits.toPersianDigits(it.groupValues[2])} پیوست"
+        },
+        Template(Regex("(\\d{1,9}) conversations")) { "${Digits.toPersianDigits(it.groupValues[1])} گفتگو" },
+        Template(Regex("(.+) connected")) { "${it.groupValues[1]} متصل شد" },
+        Template(Regex("(.+) didn't accept this key\\. Check that it was copied whole\\.")) {
+            "${it.groupValues[1]} این کلید را نپذیرفت. مطمئن شوید کلید کامل کپی شده است."
+        },
+        Template(Regex("Couldn't reach (.+)\\. Check the network\\.")) {
+            "ارتباط با ${it.groupValues[1]} برقرار نشد. شبکه را بررسی کنید."
+        },
+        Template(Regex("Delete (\\d{1,9}) chats\\?")) { "${Digits.toPersianDigits(it.groupValues[1])} گفتگو حذف شود؟" },
+        Template(Regex("Libraries · (\\d{1,9})")) { "کتابخانه‌ها · ${Digits.toPersianDigits(it.groupValues[1])}" },
+        Template(Regex("Paste your (.+) API key")) { "کلید API مربوط به ${it.groupValues[1]} را جای‌گذاری کنید" },
+        Template(Regex("Saved to Downloads · (.+)")) { "در Downloads ذخیره شد · ${it.groupValues[1]}" },
+        Template(Regex("Saved · (.+)")) { "ذخیره شد · ${it.groupValues[1]}" },
+        Template(Regex("Show (\\d{1,9}) more")) { "نمایش ${Digits.toPersianDigits(it.groupValues[1])} مورد دیگر" },
+        Template(Regex("The key is checked with (.+), then kept encrypted on this phone\\.")) {
+            "کلید با ${it.groupValues[1]} بررسی و سپس به‌صورت رمزگذاری‌شده روی گوشی نگهداری می‌شود."
+        },
+        Template(Regex("Removed on this phone; (\\d{1,9}) weren't confirmed by the provider")) {
+            "از این گوشی حذف شد؛ ${Digits.toPersianDigits(it.groupValues[1])} مورد توسط ارائه‌دهنده تأیید نشد"
+        },
+        Template(Regex("(\\d{1,9}) tools")) { "${Digits.toPersianDigits(it.groupValues[1])} ابزار" },
+        Template(Regex("Enable (.+)")) { "فعال کردن ${it.groupValues[1]}" },
+        Template(Regex("(.+) permissions")) { "دسترسی‌های ${part(it.groupValues[1])}" },
+        Template(Regex("(.+) token")) { "توکن ${it.groupValues[1]}" },
+        Template(Regex("Couldn't sign in\\. You can connect with a token instead \\((.+)\\)")) {
+            "ورود انجام نشد. می‌توانید به‌جای آن با توکن متصل شوید (${it.groupValues[1]})"
+        },
+        Template(Regex("Couldn't reach the sign-in server because of a network error \\((.+)\\)")) {
+            "به‌دلیل خطای شبکه ارتباط با سرور ورود برقرار نشد (${it.groupValues[1]})"
+        },
+        Template(Regex("Sign-in was cancelled or failed \\((.+)\\)")) {
+            "ورود لغو شد یا ناموفق بود (${it.groupValues[1]})"
+        },
+        Template(Regex("The first sign-in needs port (\\d{1,5}), and another app may be using it\\. Close that app and try again")) {
+            "اولین ورود به درگاه ${Digits.toPersianDigits(it.groupValues[1])} نیاز دارد و ممکن است برنامه دیگری از آن استفاده کند. آن برنامه را ببندید و دوباره تلاش کنید"
+        },
+        Template(Regex("App registration failed \\(HTTP (\\d{3})\\)")) { "ثبت برنامه ناموفق بود (HTTP ${it.groupValues[1]})" },
+        Template(Regex("MCP server error \\(HTTP (\\d{3})\\)")) { "خطای سرور MCP (HTTP ${it.groupValues[1]})" },
+        Template(Regex("MCP error: (.+)")) { "خطای MCP: ${it.groupValues[1]}" },
+        // ---- chat, cards & notify ----
+        Template(Regex("(\\d{1,9}) more")) { "${Digits.toPersianDigits(it.groupValues[1])} مورد دیگر" },
+        Template(Regex("(\\d{1,9}) memories restored")) { "${Digits.toPersianDigits(it.groupValues[1])} حافظه بازیابی شد" },
+        Template(Regex("(\\d{1,9}) memories saved")) { "${Digits.toPersianDigits(it.groupValues[1])} حافظه ذخیره شد" },
+        Template(Regex("(\\d{1,9}) memories undone")) { "${Digits.toPersianDigits(it.groupValues[1])} حافظه لغو شد" },
+        Template(Regex("(\\d{1,9}) memories forgotten")) { "${Digits.toPersianDigits(it.groupValues[1])} حافظه فراموش شد" },
+        Template(Regex("Call (.+)\\?")) { "تماس با ${Digits.toPersianDigits(it.groupValues[1])}؟" },
+        Template(Regex("Send this text to (.+)\\?")) { "این پیامک به ${it.groupValues[1]} ارسال شود؟" },
+        Template(Regex("Set an alarm for (.+)\\?")) { "هشدار برای ساعت ${Digits.toPersianDigits(it.groupValues[1])} تنظیم شود؟" },
+        Template(Regex("Start a (.+) timer\\?")) { "تایمر ${Digits.toPersianDigits(it.groupValues[1])} شروع شود؟" },
+        Template(Regex("Sources · (\\d{1,9})")) { "منابع · ${Digits.toPersianDigits(it.groupValues[1])}" },
+        Template(Regex("Ran routine '(.+)'")) { "روتین «${it.groupValues[1]}» اجرا شد" },
+        Template(Regex("To (.+) · (\\d{1,9}) characters")) {
+            "به ${it.groupValues[1]} · ${Digits.toPersianDigits(it.groupValues[2])} کاراکتر"
+        },
+        Template(Regex("You can attach up to (\\d{1,9}) at a time")) {
+            "هر بار حداکثر ${Digits.toPersianDigits(it.groupValues[1])} مورد می‌توانید پیوست کنید"
+        },
+        Template(Regex("Up to (\\d{1,9}) at a time, so (\\d{1,9}) left out")) {
+            "حداکثر ${Digits.toPersianDigits(it.groupValues[1])} مورد در هر پیام؛ ${Digits.toPersianDigits(it.groupValues[2])} مورد کنار گذاشته شد"
+        },
+        Template(Regex("“(.+)” and all its messages will be deleted\\. This can't be undone\\.")) {
+            "«${it.groupValues[1]}» و همه پیام‌های آن حذف می‌شوند. این عمل قابل بازگشت نیست."
+        },
+        Template(Regex("(.+) permission wasn't turned on")) { "دسترسی «${part(it.groupValues[1])}» فعال نشد" },
+        Template(Regex("(.+) permission wasn't allowed")) { "دسترسی «${part(it.groupValues[1])}» مجاز نشد" },
+        Template(Regex("Allow (.+) permission in Settings")) { "دسترسی «${part(it.groupValues[1])}» را در تنظیمات مجاز کنید" },
+        Template(Regex("(.+) permission request")) { "درخواست دسترسی «${part(it.groupValues[1])}»" },
+        Template(Regex("(\\d{1,9}) chars")) { "${Digits.toPersianDigits(it.groupValues[1])} کاراکتر" },
+        Template(Regex("All (\\d{1,9})")) { "همه (${Digits.toPersianDigits(it.groupValues[1])})" },
+        Template(Regex("Photo (\\d{1,9})")) { "تصویر ${Digits.toPersianDigits(it.groupValues[1])}" },
+        Template(Regex("You have (\\d{1,9}) events at the same time")) {
+            "${Digits.toPersianDigits(it.groupValues[1])} رویداد هم‌زمان دارید"
+        },
+        Template(Regex("You have “(.+)” at the same time")) {
+            "در همین زمان رویداد «${it.groupValues[1]}» را دارید"
+        },
+        Template(Regex("(\\d{1,9}) results")) { "${Digits.toPersianDigits(it.groupValues[1])} نتیجه" },
+        Template(Regex("(\\d{1,9}) tasks finished")) { "${Digits.toPersianDigits(it.groupValues[1])} کار انجام شد" },
+        Template(Regex("Step (\\d{1,9})")) { "مرحله ${Digits.toPersianDigits(it.groupValues[1])}" },
+        // ---- routines & files ----
+        Template(Regex("(\\d{1,9}) min")) { "${Digits.toPersianDigits(it.groupValues[1])} دقیقه" },
+        Template(Regex("(\\d{1,9}) h (\\d{1,9}) min")) {
+            "${Digits.toPersianDigits(it.groupValues[1])} ساعت و ${Digits.toPersianDigits(it.groupValues[2])} دقیقه"
+        },
+        Template(Regex("(.+) before")) { "${Digits.toPersianDigits(it.groupValues[1])} قبل" },
+        Template(Regex("Once every (.+)")) { "هر ${Digits.toPersianDigits(it.groupValues[1])} یک بار" },
+        Template(Regex("Runs after unlock · (.+)")) { "پس از باز کردن قفل اجرا می‌شود · ${it.groupValues[1]}" },
+        Template(Regex("When I arrive at (.+)")) { "وقتی به «${it.groupValues[1]}» می‌رسم" },
+        Template(Regex("When I leave (.+)")) { "وقتی «${it.groupValues[1]}» را ترک می‌کنم" },
+        Template(Regex("When Wi-Fi '(.+)' connects")) { "هنگام اتصال Wi-Fi «${it.groupValues[1]}»" },
+        Template(Regex("When '(.+)' connects")) { "هنگام اتصال «${it.groupValues[1]}»" },
+        Template(Regex("Notifications from (.+)")) { "اعلان‌های ${it.groupValues[1]}" },
+        Template(Regex("‘(.+)’ will be deleted\\. Chat history stays\\.")) {
+            "«${it.groupValues[1]}» حذف می‌شود. تاریخچه گفتگو باقی می‌ماند."
+        },
+        Template(Regex("Tomorrow (.+)")) { "فردا ساعت ${Digits.toPersianDigits(it.groupValues[1])}" },
+        Template(Regex("(.+) \\(first 20,000 characters\\)")) { "${it.groupValues[1]} (۲۰٬۰۰۰ کاراکتر اول)" },
+        Template(Regex("(.+) p\\.(\\d{1,9})")) { "${it.groupValues[1]} صفحه ${Digits.toPersianDigits(it.groupValues[2])}" },
+        Template(Regex("Attached only the first (\\d{1,9}) pages of the PDF")) {
+            "فقط ${Digits.toPersianDigits(it.groupValues[1])} صفحه اول PDF پیوست شد"
         },
     )
 

@@ -89,9 +89,17 @@ jobs:
           lines = pathlib.Path("dist-debug/apk-metadata.txt").read_text(errors="replace").splitlines()
           keep = [
               l for l in lines
-              if l.startswith(("artifact=", "commit=", "ref=", "size_bytes=", "sha256=", "package:", "sdkVersion:", "targetSdkVersion:", "application-label:", "Verified using", "Signer #1 certificate DN:", "Signer #1 certificate SHA-256"))
+              if l.startswith(("artifact=", "commit=", "ref=", "size_bytes=", "sha256=", "package:", "sdkVersion:", "targetSdkVersion:", "application-label:", "Verified using v2", "Signer #1 certificate DN:", "Signer #1 certificate SHA-256"))
           ]
-          chunk = "\n".join(keep[:15])
+          # Append compact APK archive breakdown (dex/lib/res totals) for reproducible size tracking.
+          import zipfile
+          with zipfile.ZipFile("dist-debug/OpenPhoneUse-debug.apk") as zf:
+              infos = zf.infolist()
+              dex_b = sum(i.file_size for i in infos if i.filename.endswith(".dex"))
+              lib_b = sum(i.file_size for i in infos if i.filename.startswith("lib/"))
+              res_b = sum(i.file_size for i in infos if i.filename.startswith("res/") or i.filename == "resources.arsc")
+              keep.append(f"breakdown=dex_uncompressed:{dex_b},lib_uncompressed:{lib_b},res_uncompressed:{res_b},entries:{len(infos)}")
+          chunk = "\n".join(keep[:20])
           safe = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:1500]
           print(f"::notice title=APK::{safe}")
           PY

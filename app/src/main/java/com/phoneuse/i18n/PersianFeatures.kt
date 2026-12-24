@@ -1,0 +1,256 @@
+package com.phoneuse.i18n
+
+/** Persian translations for Agent, Skydive, Live, Phone, App, Cards, Notify, Files, Assist, Model, Usage, and Chat. */
+internal val persianFeaturesAll: Map<String, String> = mapOf(
+    // ---- agent ----
+    "Accessibility service was turned off" to "سرویس دسترسی‌پذیری خاموش شد",
+    "Authentication failed" to "احراز هویت ناموفق بود",
+    "Confirmation declined. I stopped." to "تأیید رد شد. متوقف شدم.",
+    "Couldn't move the matching file." to "انتقال فایل مطابق انجام نشد.",
+    "Error: couldn't read the screen" to "خطا: خواندن صفحه انجام نشد",
+    "Error: the model's reply was empty. Please try again" to "خطا: پاسخ مدل خالی بود. لطفاً دوباره تلاش کنید",
+    "Moved the item to the trash." to "مورد به سطل زباله منتقل شد.",
+    "Moved the matching file." to "فایل مطابق منتقل شد.",
+    "No files matched." to "هیچ فایلی مطابق نبود.",
+    "OpenPhoneUse couldn't complete this step." to "OpenPhoneUse نتوانست این مرحله را کامل کند.",
+    "OpenPhoneUse couldn't confirm the outcome." to "OpenPhoneUse نتوانست نتیجه را تأیید کند.",
+    "OpenPhoneUse couldn't find the requested control." to "OpenPhoneUse کنترل درخواستی را پیدا نکرد.",
+    "OpenPhoneUse couldn't read the screen it needed." to "OpenPhoneUse نتوانست صفحه مورد نیاز را بخواند.",
+    "OpenPhoneUse entered text." to "OpenPhoneUse متن را وارد کرد.",
+    "OpenPhoneUse entered the text and couldn't submit it." to "OpenPhoneUse متن را وارد کرد اما نتوانست آن را ارسال کند.",
+    "OpenPhoneUse needed permission to continue." to "OpenPhoneUse برای ادامه به دسترسی نیاز داشت.",
+    "OpenPhoneUse performed the gesture." to "OpenPhoneUse ژست لمسی را انجام داد.",
+    "OpenPhoneUse pressed and held the screen." to "OpenPhoneUse صفحه را لمس طولانی کرد.",
+    "OpenPhoneUse read the screen." to "OpenPhoneUse صفحه را خواند.",
+    "OpenPhoneUse saw the requested app in front." to "OpenPhoneUse برنامه درخواستی را روی صفحه دید.",
+    "OpenPhoneUse sent the action to the phone." to "OpenPhoneUse دستور را به گوشی فرستاد.",
+    "OpenPhoneUse sent the request to open it." to "OpenPhoneUse درخواست باز کردن آن را فرستاد.",
+    "OpenPhoneUse sent the scroll action." to "OpenPhoneUse دستور اسکرول را فرستاد.",
+    "OpenPhoneUse stopped because the screen had changed." to "OpenPhoneUse به‌دلیل تغییر صفحه متوقف شد.",
+    "OpenPhoneUse tapped the screen." to "OpenPhoneUse روی صفحه لمس کرد.",
+    "OpenPhoneUse tried the same control again." to "OpenPhoneUse دوباره همان کنترل را امتحان کرد.",
+    "OpenPhoneUse tried this step." to "OpenPhoneUse این مرحله را امتحان کرد.",
+    "OpenPhoneUse waited before continuing." to "OpenPhoneUse پیش از ادامه صبر کرد.",
+    "Step limit exceeded" to "تعداد مراحل از حد مجاز گذشت",
+    "The app opened but the plan changed. No taps ran." to "برنامه باز شد اما نقشه تغییر کرد. لمسی انجام نشد.",
+    "The control was checked afterward." to "کنترل پس از آن تیک خورد.",
+    "The control was unchecked afterward." to "تیک کنترل پس از آن برداشته شد.",
+    "The helper handed the task back to the main assistant." to "دستیار کمکی کار را به دستیار اصلی برگرداند.",
+    "The helper stopped before finishing its part." to "دستیار کمکی پیش از اتمام بخش خود متوقف شد.",
+    "The step returned a result." to "این مرحله نتیجه‌ای برگرداند.",
+    "The step stopped when you took over the screen." to "وقتی کنترل صفحه را به دست گرفتید، این مرحله متوقف شد.",
+    "You declined the confirmation." to "شما تأیید را رد کردید.",
+    "You declined the confirmation. I stopped." to "شما تأیید را رد کردید. متوقف شدم.",
+
+    // ---- app ----
+    "About me" to "درباره من",
+    "Already running" to "در حال اجرا است",
+    "Erased all chats and memories" to "همه گفتگوها و حافظه‌ها پاک شدند",
+    "Memories" to "حافظه‌ها",
+    "Notification history" to "تاریخچه اعلان‌ها",
+    "Please turn on the accessibility service" to "لطفاً سرویس دسترسی‌پذیری را روشن کنید",
+    "Read a web page" to "خواندن یک صفحه وب",
+    "Sign in or add an API key in Settings" to "در تنظیمات وارد شوید یا کلید API اضافه کنید",
+    "Something went wrong" to "مشکلی پیش آمد",
+    "Stopped" to "متوقف شد",
+    "Storage cleanup" to "پاک‌سازی حافظه",
+    "Temporary photos" to "تصاویر موقت",
+    "The run ended before OpenPhoneUse could confirm the outcome." to
+        "اجرا پیش از آنکه OpenPhoneUse بتواند نتیجه را تأیید کند پایان یافت.",
+    "Thinking…" to "در حال فکر کردن…",
+    "This request was interrupted (the app stopped) and may not have finished." to
+        "این درخواست قطع شد (برنامه متوقف شد) و ممکن است کامل نشده باشد.",
+    "Waiting for the result." to "در انتظار نتیجه.",
+    "Writing the answer…" to "در حال نوشتن پاسخ…",
+
+    // ---- assist ----
+    "Already running. Send again when it's done" to "در حال اجرا است. پس از پایان دوباره ارسال کنید",
+    "Can't open the screen" to "باز کردن صفحه ممکن نیست",
+    "How can I help?" to "چطور می‌توانم کمک کنم؟",
+    "Looking at the screen…" to "در حال بررسی صفحه…",
+    "On this screen" to "در این صفحه",
+    "Say it or type it" to "بگویید یا تایپ کنید",
+
+    // ---- cards ----
+    "Everything else" to "سایر موارد",
+    "Find a free time that does not overlap this event" to "یک زمان آزاد پیدا کن که با این رویداد تداخل نداشته باشد",
+    "Handle it" to "انجام بده",
+    "I want to change this event" to "می‌خواهم این رویداد را تغییر دهم",
+    "I want to edit the draft" to "می‌خواهم پیش‌نویس را ویرایش کنم",
+    "Money" to "مالی",
+    "Needs a reply" to "نیاز به پاسخ",
+    "Parcel" to "بسته",
+    "Parcels" to "بسته‌ها",
+    "Route" to "مسیر",
+    "Routine preview" to "پیش‌نمایش روتین",
+    "Save this draft as a note" to "این پیش‌نویس را به‌عنوان یادداشت ذخیره کن",
+    "Send this draft as a text" to "این پیش‌نویس را به‌صورت پیامک ارسال کن",
+    "Send this draft as an email" to "این پیش‌نویس را به‌صورت ایمیل ارسال کن",
+
+    // ---- chat ----
+    "File" to "فایل",
+    "Photo" to "تصویر",
+    "Plan update" to "به‌روزرسانی برنامه",
+    "Untitled step" to "مرحله بدون عنوان",
+
+    // ---- files ----
+    "Can't open a locked PDF" to "باز کردن PDF قفل‌شده ممکن نیست",
+    "Couldn't capture the screen" to "ثبت تصویر صفحه انجام نشد",
+    "Couldn't read the file" to "خواندن فایل انجام نشد",
+    "Only text or PDF files can be attached" to "فقط فایل‌های متنی یا PDF قابل پیوست هستند",
+    "The text in this file can't be read" to "خواندن متن داخل این فایل ممکن نیست",
+    "This PDF is empty" to "این PDF خالی است",
+    "This file is empty" to "این فایل خالی است",
+    "Turn on the accessibility service to use the last screen" to
+        "برای استفاده از آخرین صفحه، سرویس دسترسی‌پذیری را روشن کنید",
+    "Use the side button sheet for the screen you just saw" to
+        "برای صفحه‌ای که همین الان دیدید از صفحه دکمه کناری استفاده کنید",
+    "file" to "فایل",
+
+    // ---- live ----
+    "Accessibility settings" to "تنظیمات دسترسی‌پذیری",
+    "Allow microphone access for Live" to "اجازه دسترسی میکروفون برای Live",
+    "Allow once" to "اجازه یک بار",
+    "Ask Gemini Live" to "از Gemini Live بپرسید",
+    "Close input" to "بستن ورودی",
+    "Confirm steps" to "تأیید مراحل",
+    "Connecting…" to "در حال اتصال…",
+    "Finish the current task first." to "ابتدا کار فعلی را به پایان برسانید.",
+    "Gemini points to controls and talks you through each step. You do the tapping." to
+        "Gemini کنترل‌ها را نشان می‌دهد و در هر مرحله راهنمایی می‌کند؛ لمس‌ها را خودتان انجام می‌دهید.",
+    "Go back?" to "برگشت به عقب؟",
+    "Guide" to "راهنما",
+    "Live couldn't start" to "شروع Live انجام نشد",
+    "Live ended. Check your Gemini key, model access, network and mic." to
+        "Live پایان یافت. کلید Gemini، دسترسی مدل، شبکه و میکروفون را بررسی کنید.",
+    "Move bar" to "جابه‌جایی نوار",
+    "Mute" to "بی‌صدا",
+    "Open another app" to "باز کردن برنامه دیگر",
+    "Open another app and speak. Google receives your microphone audio and full screen (up to 1 image/s), including visible notifications. API charges may apply. Stop from the floating bar." to
+        "برنامه دیگری را باز کنید و صحبت کنید. Google صدای میکروفون و کل صفحه (تا ۱ تصویر در ثانیه) شامل اعلان‌های نمایان را دریافت می‌کند. ممکن است هزینه API اعمال شود. توقف از نوار شناور انجام می‌شود.",
+    "Review each tap, swipe, text edit or Back before it runs. Handle sensitive actions yourself." to
+        "پیش از اجرا، هر لمس، کشیدن، ویرایش متن یا برگشت را بررسی کنید. کارهای حساس را خودتان انجام دهید.",
+    "Screen paused" to "صفحه متوقف شد",
+    "Share & start" to "اشتراک‌گذاری و شروع",
+    "Sharing microphone and screen" to "در حال اشتراک‌گذاری میکروفون و صفحه",
+    "Sharing · ask to act" to "در حال اشتراک · با تأیید اقدام",
+    "Sharing · guide" to "در حال اشتراک · راهنما",
+    "Starting saves this key in Gemini settings on this phone." to
+        "با شروع، این کلید در تنظیمات Gemini روی گوشی ذخیره می‌شود.",
+    "Swipe along the arrow?" to "در امتداد فلش کشیده شود؟",
+    "Tap the marked spot?" to "نقطه مشخص‌شده لمس شود؟",
+    "Type instruction" to "تایپ دستور",
+    "Unmute" to "باز کردن صدا",
+    "● Live · muted" to "● Live · بی‌صدا",
+
+    // ---- model ----
+    "ChatGPT plan usage is unavailable right now. Try again shortly" to
+        "در حال حاضر استفاده از اشتراک ChatGPT در دسترس نیست. کمی بعد دوباره تلاش کنید",
+    "Check your Claude API key" to "کلید API مربوط به Claude را بررسی کنید",
+    "Claude declined this request." to "Claude این درخواست را رد کرد.",
+    "The ChatGPT plan can't be used for this request (account, region or policy)" to
+        "اشتراک ChatGPT برای این درخواست قابل استفاده نیست (حساب، منطقه یا سیاست‌ها)",
+    "This ChatGPT account or workspace can't use its plan in apps" to
+        "این حساب یا فضای کاری ChatGPT نمی‌تواند از اشتراکش در برنامه‌ها استفاده کند",
+    "This request isn't supported on the ChatGPT plan. Try another model or an API key" to
+        "این درخواست در اشتراک ChatGPT پشتیبانی نمی‌شود. مدل دیگری یا کلید API را امتحان کنید",
+
+    // ---- notify ----
+    "Approve" to "تأیید",
+    "Ask a follow-up" to "سؤال تکمیلی بپرسید",
+    "Follow up" to "پیگیری",
+    "Needs your OK" to "نیاز به تأیید شما دارد",
+    "Open" to "باز کردن",
+    "Question for you" to "سؤال برای شما",
+    "Quiet time" to "ساعات سکوت",
+    "Reply queued: sends when the current task ends" to "پاسخ در صف قرار گرفت: پس از پایان کار فعلی ارسال می‌شود",
+    "Review" to "بررسی",
+    "Working" to "در حال انجام کار",
+    "Your turn" to "نوبت شماست",
+
+    // ---- phone ----
+    "(no title)" to "(بدون عنوان)",
+    "An album preview card is showing. The album is not made yet. When the user taps [Make album] on the card, call photos_album(confirmed=true) with the same name." to
+        "کارت پیش‌نمایش آلبوم نمایش داده شده است. آلبوم هنوز ساخته نشده است. وقتی کاربر دکمه ساخت آلبوم را روی کارت لمس کرد، photos_album(confirmed=true) را با همان نام صدا بزن.",
+    "Call history" to "تاریخچه تماس‌ها",
+    "Call → " to "تماس ← ",
+    "Google Maps" to "Google Maps",
+    "KakaoMap" to "KakaoMap",
+    "Naver Map" to "Naver Map",
+    "No overlapping events." to "رویداد هم‌پوشانی وجود ندارد.",
+    "OpenPhoneUse asked the clock app to set the alarm." to "OpenPhoneUse از برنامه ساعت درخواست تنظیم هشدار کرد.",
+    "OpenPhoneUse asked the clock app to start the timer." to "OpenPhoneUse از برنامه ساعت درخواست شروع تایمر کرد.",
+    "OpenPhoneUse asked the phone to place the call." to "OpenPhoneUse از گوشی درخواست برقراری تماس کرد.",
+    "OpenPhoneUse sent the media button press." to "OpenPhoneUse فشار دکمه رسانه را ارسال کرد.",
+    "Overlapping events: " to "رویدادهای هم‌پوشان: ",
+    "Phone calls" to "تماس‌های تلفنی",
+    "Photo locations" to "موقعیت تصاویر",
+    "Read texts" to "خواندن پیامک‌ها",
+    "Save contact → " to "ذخیره مخاطب ← ",
+    "Save contacts" to "ذخیره مخاطبین",
+    "Send texts" to "ارسال پیامک",
+    "Set alarm: " to "تنظیم هشدار: ",
+    "Start timer: " to "شروع تایمر: ",
+    "The phone accepted the request to turn off the flashlight." to "گوشی درخواست خاموش کردن چراغ‌قوه را پذیرفت.",
+    "The phone accepted the request to turn on the flashlight." to "گوشی درخواست روشن کردن چراغ‌قوه را پذیرفت.",
+    "The phone reported active playback afterward." to "گوشی پس از آن پخش فعال را گزارش کرد.",
+    "The phone reported no active playback afterward." to "گوشی پس از آن پخش فعالی را گزارش نکرد.",
+    "The phone reported that a call had started." to "گوشی شروع تماس را گزارش کرد.",
+    "The phone showed an alarm at the requested time." to "گوشی هشدار را در زمان درخواستی نمایش داد.",
+    "Web map" to "نقشه وب",
+    "a photo not on a card" to "تصویری که روی کارت نیست",
+
+    // ---- skydive ----
+    "Checking the action…" to "در حال بررسی اقدام…",
+    "Circles too" to "دایره‌ها هم همین‌طور",
+    "Connecting to the phone screen…" to "در حال اتصال به صفحه گوشی…",
+    "Couldn't refresh the ChatGPT sign-in. Check the network or sign in again." to
+        "تازه‌سازی ورود ChatGPT انجام نشد. شبکه را بررسی کنید یا دوباره وارد شوید.",
+    "Couldn't turn on the microphone. Try again." to "روشن کردن میکروفون انجام نشد. دوباره تلاش کنید.",
+    "Done." to "انجام شد.",
+    "Go ahead opens the home screen" to "با «ادامه» صفحه اصلی باز می‌شود",
+    "Listening and watching" to "در حال گوش دادن و دیدن",
+    "Message received" to "پیام دریافت شد",
+    "Microphone off" to "میکروفون خاموش",
+    "Microphone unavailable" to "میکروفون در دسترس نیست",
+    "No drawings could be shown." to "هیچ ترسیمی قابل نمایش نبود.",
+    "No reply received." to "پاسخی دریافت نشد.",
+    "Offline check" to "بررسی آفلاین",
+    "Offline check: drawing works" to "بررسی آفلاین: ترسیم کار می‌کند",
+    "OpenPhoneUse lost the result of a phone input. Check the screen before retrying." to
+        "OpenPhoneUse نتیجه یک ورودی گوشی را از دست داد. پیش از تلاش دوباره، صفحه را بررسی کنید.",
+    "Sending your message…" to "در حال ارسال پیام شما…",
+    "Sign in to ChatGPT again." to "دوباره به ChatGPT وارد شوید.",
+    "Sign in to ChatGPT first." to "ابتدا به ChatGPT وارد شوید.",
+    "Skydive disconnected." to "Skydive قطع شد.",
+    "Skydive is floating" to "Skydive به‌صورت شناور فعال است",
+    "Skydive was closed." to "Skydive بسته شد.",
+    "Start this when the current task finishes." to "این کار پس از پایان کار فعلی شروع می‌شود.",
+    "Stopped OpenPhoneUse." to "OpenPhoneUse متوقف شد.",
+    "The Skydive connection timed out." to "زمان اتصال Skydive به پایان رسید.",
+    "The Skydive screen connection failed. Check the network and screen control setup." to
+        "اتصال صفحه Skydive ناموفق بود. شبکه و تنظیمات کنترل صفحه را بررسی کنید.",
+    "The accessibility service was turned off." to "سرویس دسترسی‌پذیری خاموش شد.",
+    "The account has reached a Skydive usage limit." to "حساب به محدودیت مصرف Skydive رسیده است.",
+    "The experimental service rejected the screen session." to "سرویس آزمایشی نشست صفحه را رد کرد.",
+    "The screen and microphone are sent only during a session" to "تصویر صفحه و میکروفون فقط در حین نشست ارسال می‌شوند",
+    "The screen was locked, so the session ended." to "صفحه قفل شد و نشست پایان یافت.",
+    "The session ended unexpectedly." to "نشست به‌طور غیرمنتظره پایان یافت.",
+    "This ChatGPT account may not have Skydive access." to "این حساب ChatGPT ممکن است دسترسی به Skydive نداشته باشد.",
+    "This app blocks screen capture, so the session ended. Do this part yourself." to
+        "این برنامه ثبت تصویر صفحه را مسدود کرده است، پس نشست پایان یافت. این بخش را خودتان انجام دهید.",
+    "This is how I talk. Watch the screen: I will draw on it and then ask you something." to
+        "من این‌طوری صحبت می‌کنم. صفحه را ببینید: روی آن می‌کشم و بعد از شما سؤال می‌پرسم.",
+    "Turn on the accessibility service first." to "ابتدا سرویس دسترسی‌پذیری را روشن کنید.",
+
+    // ---- usage ----
+    "5 hours" to "۵ ساعت",
+    "As of just now" to "همین الان",
+    "No usage info yet. It shows after your next chat." to "هنوز اطلاعات مصرفی نیست. پس از گفتگوی بعدی نمایش داده می‌شود.",
+    "Reset" to "بازنشانی",
+    "This week" to "این هفته",
+
+    // ---- memory API key refusal ----
+    "Not remembered: it looks like an API key or access token. Memories are plain text sent to the model, so credentials are never kept" to
+        "ذخیره نشد: شبیه کلید API یا توکن دسترسی است. حافظه به‌صورت متن ساده برای مدل ارسال می‌شود، بنابراین اطلاعات احراز هویت هرگز ذخیره نمی‌شوند",
+)

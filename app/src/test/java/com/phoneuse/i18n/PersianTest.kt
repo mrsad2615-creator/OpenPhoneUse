@@ -98,4 +98,30 @@ class PersianTest {
         val built = RoutinePrompt.build(routine, "سلام بگو", RoutineEvent.Manual, zone, fixedSend = FixedSend("علی", "سلام"))
         assertTrue(built.contains("در این روتین کاربر فقط ارسال «سلام» به «علی»"))
     }
+
+    @Test fun coversSettingsRoutinesFeaturesAndDynamicTemplatesInPersian() {
+        assertEquals("ذخیره نشد: شبیه کلید API یا توکن دسترسی است. حافظه به‌صورت متن ساده برای مدل ارسال می‌شود، بنابراین اطلاعات احراز هویت هرگز ذخیره نمی‌شوند",
+            PersianStrings.translate("Not remembered: it looks like an API key or access token. Memories are plain text sent to the model, so credentials are never kept"))
+        assertEquals("دوباره", PersianStrings.translate("Again"))
+        assertEquals("پیشنهادشده برای شما", PersianStrings.translate("Suggested for you"))
+        assertEquals("سرویس دسترسی‌پذیری خاموش شد", PersianStrings.translate("Accessibility service was turned off"))
+        assertEquals("ورود با مرورگر", PersianStrings.translate("Sign in with browser"))
+        assertEquals("سرور MCP به‌موقع پاسخ نداد", PersianStrings.translate("The MCP server didn't answer in time"))
+        assertEquals("۵ دقیقه پیش", PersianStrings.translate("As of 5 min ago"))
+        assertEquals("بازنشانی تا ۲ ساعت دیگر", PersianStrings.translate("resets in 2 h"))
+        assertEquals("۳ گفتگو حذف شود؟", PersianStrings.translate("Delete 3 chats?"))
+        assertEquals("۳ گفتگو · ۲ پیوست", PersianStrings.translate("3 conversations · 2 attachments"))
+        assertEquals("وقتی به «خانه» می‌رسم", PersianStrings.translate("When I arrive at خانه"))
+        assertEquals("فقط ۳ صفحه اول PDF پیوست شد", PersianStrings.translate("Attached only the first 3 pages of the PDF"))
+        assertEquals("دسترسی «میکروفون» مجاز نشد", PersianStrings.translate("Microphone permission wasn't allowed"))
+        assertEquals("۴ ابزار", PersianStrings.translate("4 tools"))
+        assertEquals("OpenPhoneUse", PersianStrings.translate("OpenPhoneUse"))
+    }
+
+    @Test fun normalizeForMatchHandlesArabicKeyboardAndNbsp() {
+        assertEquals("کد ملی 0084575948", Digits.normalizeForMatch("كد ملي ٠٠٨٤٥٧٥٩٤٨"))
+        assertEquals("شماره کارت 4111 1111", Digits.normalizeForMatch("شماره\u00a0كارت ۴۱۱۱\u00a0۱۱۱۱"))
+        val plain = "hello world"
+        assertSame(plain, Digits.normalizeForMatch(plain))
+    }
 }

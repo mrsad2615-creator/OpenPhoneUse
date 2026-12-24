@@ -84,6 +84,17 @@ jobs:
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs dist-debug/OpenPhoneUse-debug.apk || true
           } > dist-debug/apk-metadata.txt
           cat dist-debug/apk-metadata.txt
+          python3 - <<'PY'
+          import pathlib
+          lines = pathlib.Path("dist-debug/apk-metadata.txt").read_text(errors="replace").splitlines()
+          keep = [
+              l for l in lines
+              if l.startswith(("artifact=", "commit=", "ref=", "size_bytes=", "sha256=", "package:", "sdkVersion:", "targetSdkVersion:", "application-label:", "Verified using", "Signer #1 certificate DN:", "Signer #1 certificate SHA-256"))
+          ]
+          chunk = "\n".join(keep[:15])
+          safe = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:1500]
+          print(f"::notice title=APK::{safe}")
+          PY
 
       - name: Upload debug APK artifact
         if: success()

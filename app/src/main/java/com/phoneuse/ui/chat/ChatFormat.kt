@@ -1,8 +1,9 @@
 package com.phoneuse.ui.chat
 
-import com.phoneuse.i18n.tr
 import com.phoneuse.chat.Conversation
+import com.phoneuse.i18n.Digits
 import com.phoneuse.i18n.Lang
+import com.phoneuse.i18n.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -13,9 +14,15 @@ import java.util.Locale
 
 private val WEEKDAYS_KO = arrayOf("월", "화", "수", "목", "금", "토", "일")
 private val WEEKDAYS_EN = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-private val WEEKDAYS get() = if (Lang.korean) WEEKDAYS_KO else WEEKDAYS_EN
+private val WEEKDAYS_FA = arrayOf("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه", "یک‌شنبه")
+private val WEEKDAYS get() = when {
+    Lang.korean -> WEEKDAYS_KO
+    Lang.persian -> WEEKDAYS_FA
+    else -> WEEKDAYS_EN
+}
 
 private val MONTH_DAY_EN = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+private val MONTH_DAY_FA = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("fa"))
 
 /** "gpt-6.1-terra" → "GPT-6.1 Terra"; ids that are not `gpt-<version>-…` are shown as they are. */
 fun modelDisplayName(id: String): String {
@@ -65,10 +72,14 @@ fun conversationTime(updatedAt: Long, now: Long, zone: ZoneId): String {
     val t = zoned(updatedAt, zone)
     val days = daysBetween(updatedAt, now, zone)
     return when {
-        days <= 0 -> "%02d:%02d".format(t.hour, t.minute)
+        days <= 0 -> "%02d:%02d".format(t.hour, t.minute).let { if (Lang.persian) Digits.toPersianDigits(it) else it }
         days < 7 -> WEEKDAYS[t.dayOfWeek.value - 1]
         else -> monthDay(t.toLocalDate())
     }
 }
 
-private fun monthDay(d: LocalDate) = if (Lang.korean) "${d.monthValue}.${d.dayOfMonth}" else MONTH_DAY_EN.format(d)
+private fun monthDay(d: LocalDate) = when {
+    Lang.korean -> "${d.monthValue}.${d.dayOfMonth}"
+    Lang.persian -> Digits.toPersianDigits(MONTH_DAY_FA.format(d))
+    else -> MONTH_DAY_EN.format(d)
+}

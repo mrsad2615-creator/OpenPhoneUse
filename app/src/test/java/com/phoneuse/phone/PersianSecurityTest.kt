@@ -23,6 +23,14 @@ class PersianSecurityTest {
 
         val regular = "سفارش شما به مبلغ ۵۰۰۰۰۰ تومان ارسال شد"
         assertEquals(regular, SmsParsers.maskCodes(regular))
+
+        // Thousands separators (Persian ٬ U+066C and Arabic comma ، U+060C) must prevent price digits from being masked.
+        val bankWithSep = "رمز پویا: ۷۴۸۲۹۱ مبلغ ۱٬۲۳۴٬۵۶۷ ریال مانده ۵۰۰،۰۰۰ تومان"
+        assertEquals("رمز پویا: ●●●●●● مبلغ ۱٬۲۳۴٬۵۶۷ ریال مانده ۵۰۰،۰۰۰ تومان", SmsParsers.maskCodes(bankWithSep))
+
+        val staticPin = "رمز ایستا: 94821 و کد امنیتی: 1234"
+        assertTrue(SmsParsers.isVerification(staticPin))
+        assertEquals("رمز ایستا: ●●●●● و کد امنیتی: ●●●●", SmsParsers.maskCodes(staticPin))
     }
 
     @Test fun normalizesPersianAndArabicIndicPhoneNumbers() {
@@ -37,6 +45,16 @@ class PersianSecurityTest {
         assertNotNull(MemorySecrets.refusal("رمز عبور من: ۱۲۳۴۵۶"))
         assertNotNull(MemorySecrets.refusal("کد تایید ۴۸۲۹۱۵"))
         assertNotNull(MemorySecrets.refusal("گذرواژه ایمیل: Abc12345"))
+        // Valid Iranian Shaba / IBAN (ISO 7064 mod 97 = 1), ASCII and Persian digits.
+        assertNotNull(MemorySecrets.refusal("شماره شبا من IR82 0540 1026 8002 0817 9090 02 است"))
+        assertNotNull(MemorySecrets.refusal("شماره شبا IR۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲"))
+        // Invalid IBAN check digits should not trigger IBAN refusal.
+        assertNull(MemorySecrets.refusal("کد پیگیری بسته IR000540102680020817909002"))
+        // Valid Iranian National ID (mod-11 check digit = 8) with context.
+        assertNotNull(MemorySecrets.refusal("کد ملی من ۰۰۸۴۵۷۵۹۴۸ است"))
+        // All-same digits or bad check digit should not falsely trigger National ID refusal.
+        assertNull(MemorySecrets.refusal("کد ملی نمونه 1111111111"))
+        assertNull(MemorySecrets.refusal("کد ملی نمونه 0084575949"))
         // Crypto discussion without a secret value should not trigger refusal.
         assertNull(MemorySecrets.refusal("کاربر به اخبار رمز ارز علاقه دارد"))
     }

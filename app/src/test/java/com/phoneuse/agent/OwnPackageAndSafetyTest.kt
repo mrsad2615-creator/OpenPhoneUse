@@ -25,11 +25,16 @@ class OwnPackageAndSafetyTest {
         assertFalse(ToolExecutor.PASSWORD_FIELD.containsMatchIn("کیف پول رمز ارز"))
 
         assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("شماره کارت"))
+        assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("شماره شبا"))
         assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("کد ملی"))
         assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("CVV2".lowercase()))
+        assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("iban"))
         assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("تاریخ انقضا"))
+        assertTrue(ToolExecutor.SENSITIVE_FIELD.containsMatchIn("رمز ایستا"))
 
         assertTrue(AgentLoop.SECRET_FIELD.containsMatchIn("رمز پویا"))
+        assertTrue(AgentLoop.SECRET_FIELD.containsMatchIn("شماره شبا"))
+        assertTrue(AgentLoop.SECRET_FIELD.containsMatchIn("iban"))
         assertTrue(AgentLoop.SECRET_FIELD.containsMatchIn("cvv2"))
         assertFalse(AgentLoop.SECRET_FIELD.containsMatchIn("قیمت رمز ارز"))
     }
@@ -40,6 +45,9 @@ class OwnPackageAndSafetyTest {
         assertTrue(ModelRetry.shouldRetry(ModelException(503, "unavailable"), attempt = 0))
         assertFalse(ModelRetry.shouldRetry(ModelException(400, "bad request"), attempt = 0))
         assertFalse(ModelRetry.shouldRetry(ModelException(401, "unauthorized", retryable = false), attempt = 0))
+        assertFalse(ModelRetry.shouldRetry(ModelException(403, "forbidden", retryable = false), attempt = 0))
         assertFalse(ModelRetry.shouldRetry(ModelException(429, "usage_limit_reached", code = "usage_limit_reached"), attempt = 0))
+        assertFalse(ModelRetry.shouldRetry(ModelException(429, "You exceeded your current quota"), attempt = 0))
+        assertFalse(ModelRetry.shouldRetry(ModelException(null, "too long", code = "context_length_exceeded"), attempt = 0))
     }
 }

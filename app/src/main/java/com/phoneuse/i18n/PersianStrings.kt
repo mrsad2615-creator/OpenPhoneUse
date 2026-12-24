@@ -14,6 +14,12 @@ object PersianStrings {
             putAll(persianHome)
             putAll(persianSettings)
             putAll(persianConfirm)
+            putAll(persianOverlay)
+            putAll(persianBubble)
+            putAll(persianChatExtra)
+            putAll(persianCardsAndScreens)
+            putAll(persianSettingsExtra)
+            putAll(persianErrorsExtra)
         }
     }
 
@@ -32,6 +38,41 @@ object PersianStrings {
         Template(Regex("Disconnect (.+)\\?")) { "اتصال «${part(it.groupValues[1])}» قطع شود؟" },
         Template(Regex("No setting matches ‘(.+)’\\.")) { "تنظیمی برای «${it.groupValues[1]}» پیدا نشد." },
         Template(Regex(" \\((\\d{1,9}) more characters\\)")) { " (${Digits.toPersianDigits(it.groupValues[1])} کاراکتر دیگر)" },
+        Template(Regex(" \\(\\+(\\d{1,9}) more\\)")) { " (+${Digits.toPersianDigits(it.groupValues[1])} مورد دیگر)" },
+        Template(Regex("Remembered: (.+)")) { "به خاطر سپرده شد: ${it.groupValues[1]}" },
+        Template(Regex("Forgot: (.+)")) { "فراموش شد: ${it.groupValues[1]}" },
+        Template(Regex("Done: (.+)")) { "انجام شد: ${it.groupValues[1]}" },
+        Template(Regex("Failed: (.+)")) { "ناموفق: ${it.groupValues[1]}" },
+        Template(Regex("Model call failed: (.+)")) { "خطا در تماس با مدل: ${it.groupValues[1]}" },
+        Template(Regex("The model stopped before finishing its answer(.*)\\. Please try again\\.")) {
+            "مدل پیش از پایان پاسخ متوقف شد${it.groupValues[1]}. لطفاً دوباره تلاش کنید."
+        },
+        Template(Regex("Routine · (.+)")) { "روتین · ${it.groupValues[1]}" },
+        Template(Regex("Task finished · (.+)")) { "کار انجام شد · ${it.groupValues[1]}" },
+        Template(Regex("Couldn't revoke the token \\(HTTP (\\d{3})\\)")) {
+            "لغو توکن ممکن نشد (HTTP ${it.groupValues[1]})"
+        },
+        Template(Regex("Couldn't capture the screen \\((-?\\d+)\\)\\.")) {
+            "ثبت تصویر صفحه ممکن نشد (${Digits.toPersianDigits(it.groupValues[1])})."
+        },
+        Template(Regex("Moved (\\d{1,9}) of (\\d{1,9}) matching files\\.")) {
+            "${Digits.toPersianDigits(it.groupValues[1])} از ${Digits.toPersianDigits(it.groupValues[2])} فایل منطبق جابه‌جا شد."
+        },
+        Template(Regex("Moved (\\d{1,9}) of (\\d{1,9}) items to the trash\\.")) {
+            "${Digits.toPersianDigits(it.groupValues[1])} از ${Digits.toPersianDigits(it.groupValues[2])} مورد به سطل زباله منتقل شد."
+        },
+        Template(Regex("OpenPhoneUse carried out (\\d{1,9}) of (\\d{1,9}) actions\\.")) {
+            "OpenPhoneUse ${Digits.toPersianDigits(it.groupValues[1])} از ${Digits.toPersianDigits(it.groupValues[2])} اقدام را انجام داد."
+        },
+        Template(Regex("([\\d,]+) tokens in, ([\\d,]+) out")) {
+            "ورودی ${Digits.toPersianDigits(it.groupValues[1])} · خروجی ${Digits.toPersianDigits(it.groupValues[2])} توکن"
+        },
+        Template(Regex("(\\d{1,9}) min before · (.+)")) {
+            "${Digits.toPersianDigits(it.groupValues[1])} دقیقه قبل · ${Digits.toPersianDigits(it.groupValues[2])}"
+        },
+        Template(Regex("At start · (.+)")) {
+            "در زمان شروع · ${Digits.toPersianDigits(it.groupValues[1])}"
+        },
     )
 
     fun translate(en: String): String {

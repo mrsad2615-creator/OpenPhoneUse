@@ -32,6 +32,7 @@ import com.phoneuse.cards.CardAction
 import com.phoneuse.cards.CardActions
 import com.phoneuse.cards.EventCard
 import com.phoneuse.cards.parseIso
+import com.phoneuse.i18n.Digits
 import com.phoneuse.i18n.Lang
 import com.phoneuse.i18n.tr
 import com.phoneuse.ui.theme.MonoStyle
@@ -51,7 +52,11 @@ fun EventCardView(card: EventCard, onAction: (CardAction) -> Unit, modifier: Mod
     CardBox(modifier, label = tr("Event preview", "일정 미리보기")) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (start != null) {
-                val locale = if (Lang.korean) Locale.KOREAN else Locale.ENGLISH
+                val locale = when {
+                    Lang.korean -> Locale.KOREAN
+                    Lang.persian -> Locale.forLanguageTag("fa")
+                    else -> Locale.ENGLISH
+                }
                 Column(
                     Modifier
                         .width(64.dp)
@@ -63,9 +68,10 @@ fun EventCardView(card: EventCard, onAction: (CardAction) -> Unit, modifier: Mod
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    val month = if (Lang.korean) "${start.monthValue}월" else start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                    val month = if (Lang.korean) "${start.monthValue}월" else start.month.getDisplayName(TextStyle.SHORT, locale)
+                    val dayText = if (Lang.persian) Digits.toPersianDigits("${start.dayOfMonth}") else "${start.dayOfMonth}"
                     Text(month, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
-                    Text("${start.dayOfMonth}", style = MonoStyle, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, color = c.text)
+                    Text(dayText, style = MonoStyle, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, color = c.text)
                     Text(start.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), fontSize = 13.sp, lineHeight = 17.sp, color = c.textSub)
                 }
             }

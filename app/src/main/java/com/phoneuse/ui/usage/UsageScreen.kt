@@ -57,7 +57,16 @@ import java.util.Locale
 object UsageText {
     /** "월"…"일" for past days; the last day is "오늘". */
     fun dayLabel(day: DayUsage, isToday: Boolean): String =
-        if (isToday) tr("Today", "오늘") else day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, if (Lang.korean) Locale.KOREAN else Locale.ENGLISH)
+        if (isToday) {
+            tr("Today", "오늘")
+        } else {
+            val locale = when {
+                Lang.korean -> Locale.KOREAN
+                Lang.persian -> Locale.forLanguageTag("fa")
+                else -> Locale.ENGLISH
+            }
+            day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+        }
 
     /** Whole-number shares of each kind adding up to 100 (largest remainder); empty when there are no requests. */
     fun shares(counts: Map<RequestKind, Int>): Map<RequestKind, Int> {

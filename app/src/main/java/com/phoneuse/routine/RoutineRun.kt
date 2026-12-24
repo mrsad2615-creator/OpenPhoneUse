@@ -67,13 +67,19 @@ object RoutinePrompt {
             "\n\n자동으로 실행된 루틴이에요. 사용자는 지금 화면을 보고 있지 않을 수 있어요. 끝나면 결과를 한두 문장으로 finish 하세요.",
         ))
         if (fixedSend != null) {
-            append(tr(" In this routine the user approved in advance only sending '", " 사용자가 이 루틴에서 '"))
-            if (Lang.korean) {
-                append(quote(fixedSend.to)).append("'에게 '").append(quote(fixedSend.body))
-                append("'를 보내는 것만 미리 허락했어요. 받는 사람과 내용이 정확히 이것일 때만 user_authorized=true를 쓰세요.")
-            } else {
-                append(quote(fixedSend.body)).append("' to '").append(quote(fixedSend.to))
-                append("'. Use user_authorized=true only when the recipient and text are exactly these.")
+            when {
+                Lang.korean -> {
+                    append(" 사용자가 이 루틴에서 '").append(quote(fixedSend.to)).append("'에게 '").append(quote(fixedSend.body))
+                    append("'를 보내는 것만 미리 허락했어요. 받는 사람과 내용이 정확히 이것일 때만 user_authorized=true를 쓰세요.")
+                }
+                Lang.persian -> {
+                    append(" در این روتین کاربر فقط ارسال «").append(quote(fixedSend.body)).append("» به «").append(quote(fixedSend.to))
+                    append("» را از پیش تأیید کرده است. تنها زمانی user_authorized=true بفرستید که گیرنده و متن دقیقاً همین باشند.")
+                }
+                else -> {
+                    append(" In this routine the user approved in advance only sending '").append(quote(fixedSend.body)).append("' to '").append(quote(fixedSend.to))
+                    append("'. Use user_authorized=true only when the recipient and text are exactly these.")
+                }
             }
         }
     }

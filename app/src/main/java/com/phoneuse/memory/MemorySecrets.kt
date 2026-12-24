@@ -14,7 +14,7 @@ class SecretInMemoryException(message: String) : IllegalArgumentException(messag
  */
 object MemorySecrets {
     private val secretWord = Regex(
-        """(?i)비밀\s*번호|비번|암호|패스워드|핀\s*번호|인증\s*번호|보안\s*코드|일회용|رمز\s*عبور|گذرواژه|رمز\s*یکبار\s*مصرف|رمز\s*پویا|رمز\s*دوم|رمز\s*ایستا|رمز(?!\s*ارز)|پین|کد\s*(?:ت[اأ]یید|ورود|یکبار|ملی|امنیتی|فعال[‌\s]*سازی)|شماره\s*کارت|شماره\s*شبا|تاریخ\s*انقضا|\b(?:password|passwd|pwd|passcode|pin|otp|cvc|cvv2?|iban|verification code|security code|one[- ]time code)\b""",
+        """(?i)비밀\s*번호|비번|암호|패스워드|핀\s*번호|인증\s*번호|보안\s*코드|일회용|رمز\s*عبور|گذرواژه|رمز\s*یکبار\s*مصرف|رمز\s*پویا|رمز\s*دوم|رمز\s*ایستا|رمز(?!\s*ارز)|پین|کد\s*(?:ت[اأ]یید|ورود|یکبار|امنیتی|فعال[‌\s]*سازی)|شماره\s*کارت|شماره\s*شبا|تاریخ\s*انقضا|\b(?:password|passwd|pwd|passcode|pin|otp|cvc|cvv2?|iban|verification code|security code|one[- ]time code)\b""",
     )
 
     /** A value next to the word: 4+ digits, or "word: value" / "word is value" with a digit or 6+ characters. */

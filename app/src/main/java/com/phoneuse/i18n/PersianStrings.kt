@@ -564,5 +564,4 @@ private val persianConfirm: Map<String, String> = mapOf(
     "Confirm change" to "تأیید تغییر",
     "This changes a phone setting. Go ahead?" to "این اقدام یکی از تنظیمات گوشی را تغییر می‌دهد. ادامه می‌دهید؟",
     "Continue" to "ادامه",
-    "Couldn't get a token because of a network error" to "به‌دلیل خطای شبکه توکن دریافت نشد",
 )

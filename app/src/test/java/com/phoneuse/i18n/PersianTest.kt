@@ -128,7 +128,7 @@ class PersianTest {
         assertEquals("دریافت توکن ناموفق بود (HTTP ۴۰۱، invalid_grant)",
             PersianStrings.translate("Couldn't get a token (HTTP 401, invalid_grant)"))
         assertEquals("خطای سرور ورود (HTTP ۵۰۳)", PersianStrings.translate("Sign-in server error (HTTP 503)"))
-        assertEquals("به‌دلیل خطای شبکه توکن دریافت نشد",
+        assertEquals("به‌دلیل خطای شبکه دریافت توکن انجام نشد",
             PersianStrings.translate("Couldn't get a token because of a network error"))
         assertEquals("تازه‌سازی توکن Notion انجام نشد. کمی بعد دوباره تلاش کنید",
             PersianStrings.translate("Couldn't refresh the Notion token. Please try again in a moment"))

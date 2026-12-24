@@ -403,6 +403,7 @@ class ToolExecutor(
     /** Scoped to a single synchronous tool dispatch, never supplied as JSON or shared between runs. */
     private var expectedScreen: ((CompressedScreen) -> Boolean)? = null
     private var awaitingDocument = false
+    private var fromCleanPlan = false
     private var stablePlanScreen: CompressedScreen? = null
 
     internal fun stablePlanResult(screen: CompressedScreen): Boolean =
@@ -412,14 +413,17 @@ class ToolExecutor(
         call: InputItem.FunctionCall, current: CompressedScreen?, check: ((CompressedScreen) -> Int?)?,
         expected: ((CompressedScreen) -> Boolean)?, record: suspend (ActionFact) -> Unit,
         navigation: Boolean = false,
+        cleanPlan: Boolean = false,
     ): ToolResult {
         awaitingDocument = navigation
+        fromCleanPlan = cleanPlan && !historyTainted
         expectedScreen = expected
         stablePlanScreen = null
         return try {
             execute(call, current, targetCheck = check, onFact = record)
         } finally {
             expectedScreen = null
+            fromCleanPlan = false
             awaitingDocument = false
         }
     }
@@ -1233,9 +1237,9 @@ class ToolExecutor(
             RiskCategory.MONEY, RiskCategory.SECURITY -> true
             RiskCategory.DELETE -> !(claimed && declared.singleUndoable)
             RiskCategory.SEND -> tool in TWO_FINGER_TOOLS || !userAuthorized(args, screen, index.takeIf { typed != null }, typed)
-            // A clean run or saved routine may apply a change it was made to perform; once untrusted
-            // content entered the conversation or current run, user_authorized cannot bypass confirmation.
-            RiskCategory.CHANGE -> !declared.requested || helperCall || historyTainted || runThirdParty
+            // A clean run or pre-committed clean UI plan (started before any untrusted text) may apply a declared change;
+            // once untrusted content entered the conversation or current run, user_authorized cannot bypass confirmation.
+            RiskCategory.CHANGE -> !declared.requested || helperCall || historyTainted || (runThirdParty && !fromCleanPlan)
         }
         return if (asks) Confirmation(category, cardControl(tool, index, screen, typed), declared.effect) else null
     }

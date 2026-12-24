@@ -513,6 +513,9 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
         repair: Correction? = null,
     ): ToolResult {
         val session = executor.planSession()
+        // Pre-committed plans cannot incorporate text read during the plan; only honor CHANGE claims
+        // when neither history nor this run read untrusted content before the plan began.
+        val startedClean = !executor.thirdPartySeen
         val pkg = if ((plan.uri != null || plan.resume) && '.' in plan.app) plan.app else {
             executor.planApps().filter { it.packageName == plan.app || it.label.same(plan.app) }
                 .map { it.packageName }.distinct().singleOrNull() ?: return stopped("App name or package is ambiguous or unavailable.")
@@ -529,7 +532,7 @@ internal class ModelPlans(private val executor: ToolExecutor, private val steeri
             name: String, args: JsonObject, screen: CompressedScreen?, expected: ((CompressedScreen) -> Boolean)? = null,
             check: ((CompressedScreen) -> Int?)? = null,
         ) = executor.executePlanned(InputItem.FunctionCall("plan", name, args.toString()), screen, check, expected, record,
-            navigation = location != null && name == "tap")
+            navigation = location != null && name == "tap", cleanPlan = startedClean)
 
         fun matchesField(label: String) = plan.read_number?.same(label) == true || plan.captions.any { it.same(label) }
         fun permitted(screen: CompressedScreen, target: Match): Boolean {

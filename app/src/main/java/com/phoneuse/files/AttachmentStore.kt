@@ -68,7 +68,13 @@ class AttachmentStore(context: Context) {
     suspend fun recentScreen(): Result {
         val service = PhoneUseAccessibilityService.instance ?: return Result.Refused(NEED_SERVICE)
         val front = try {
-            service.rootInActiveWindow?.packageName?.toString()
+            val root = service.rootInActiveWindow
+            try {
+                root?.packageName?.toString()
+            } finally {
+                @Suppress("DEPRECATION")
+                if (android.os.Build.VERSION.SDK_INT < 33 && root != null) runCatching { root.recycle() }
+            }
         } catch (e: Exception) {
             null
         }
@@ -212,7 +218,9 @@ class AttachmentStore(context: Context) {
     private fun scaled(bitmap: Bitmap): Bitmap {
         val (w, h) = ImageDownscaler.targetSize(bitmap.width, bitmap.height)
         if (w == bitmap.width && h == bitmap.height) return bitmap
-        return Bitmap.createScaledBitmap(bitmap, w, h, true).also { bitmap.recycle() }
+        val out = Bitmap.createScaledBitmap(bitmap, w, h, true)
+        if (out !== bitmap) bitmap.recycle()
+        return out
     }
 
     /** Writes [bitmap] as JPEG (transparency on white) and recycles it. */

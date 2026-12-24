@@ -32,64 +32,74 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
     /** As above, with a [budget] that another thread may extend or stop while the read runs. */
     fun snapshot(displayWidth: Int, displayHeight: Int, density: Float, budget: ReadBudget,
                  previewAreas: List<Bounds> = emptyList()): ScreenSnapshot {
-        val windows = service.windows
-        // What each window covers, for the windows below it.
-        val covers = windows.map { w -> w.layer to (if (coversBelow(w)) regionRects(w) else emptyList()) }
-        val appRoots = ArrayList<UiNode>()
-        val otherRoots = ArrayList<UiNode>()
-        val systemIds = HashSet<Int>()
-        var activePackage: String? = null
-        var firstAppPackage: String? = null
-        var ownApp = false
-        var activeIsSystem = false
-        var keyboard = false
-        for (w in windows) {
-            // The keyboard only matters as a flag; its keys would shift every element index.
-            if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                keyboard = true
-                continue
-            }
-            if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
-            val root = w.root ?: continue
-            try {
-                val pkg = root.packageName?.toString()
-                val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
-                if (isOwnPackage(pkg)) {
-                    if (isApp) ownApp = true
+        val windows = try {
+            service.windows
+        } catch (_: RuntimeException) {
+            return ScreenSnapshot(null, displayWidth, displayHeight, emptyList(), density = density, truncated = true)
+        }
+        try {
+            // What each window covers, for the windows below it.
+            val covers = windows.map { w -> w.layer to (if (coversBelow(w)) regionRects(w) else emptyList()) }
+            val appRoots = ArrayList<UiNode>()
+            val otherRoots = ArrayList<UiNode>()
+            val systemIds = HashSet<Int>()
+            var activePackage: String? = null
+            var firstAppPackage: String? = null
+            var ownApp = false
+            var activeIsSystem = false
+            var keyboard = false
+            for (w in windows) {
+                // The keyboard only matters as a flag; its keys would shift every element index.
+                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    keyboard = true
                     continue
                 }
-                if (w.isActive && activePackage == null) {
-                    activePackage = pkg
-                    activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
+                if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+                val root = runCatching { w.root }.getOrNull() ?: continue
+                try {
+                    val pkg = root.packageName?.toString()
+                    val isApp = w.type == AccessibilityWindowInfo.TYPE_APPLICATION
+                    if (isOwnPackage(pkg)) {
+                        if (isApp) ownApp = true
+                        continue
+                    }
+                    if (w.isActive && activePackage == null) {
+                        activePackage = pkg
+                        activeIsSystem = w.type != AccessibilityWindowInfo.TYPE_APPLICATION
+                    }
+                    if (isApp && firstAppPackage == null) firstAppPackage = pkg
+                    val above = covers.filter { it.first > w.layer }.flatMap { it.second }
+                    val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
+                    // App windows first (keeping their order), then system windows such as the status bar.
+                    if (isApp) {
+                        appRoots.add(node)
+                    } else {
+                        otherRoots.add(node)
+                        systemIds.add(w.id)
+                    }
+                } catch (_: RuntimeException) {
+                    budget.truncated = true
+                } finally {
+                    recycleLegacy(root)
                 }
-                if (isApp && firstAppPackage == null) firstAppPackage = pkg
-                val above = covers.filter { it.first > w.layer }.flatMap { it.second }
-                val node = convert(root, w.id, emptyList(), above, displayWidth, displayHeight, budget, previewAreas)
-                // App windows first (keeping their order), then system windows such as the status bar.
-                if (isApp) {
-                    appRoots.add(node)
-                } else {
-                    otherRoots.add(node)
-                    systemIds.add(w.id)
-                }
-            } finally {
-                recycleLegacy(root)
             }
+            val packageName = activePackage ?: firstAppPackage
+            return ScreenSnapshot(
+                packageName = packageName,
+                displayWidth = displayWidth,
+                displayHeight = displayHeight,
+                roots = appRoots + otherRoots,
+                keyboardVisible = keyboard,
+                density = density,
+                systemWindowIds = systemIds,
+                ownAppInFront = packageName == null && ownApp,
+                ownAppVisible = ownApp,
+                activeIsSystem = activeIsSystem,
+                truncated = budget.truncated,
+            )
+        } finally {
+            for (w in windows) recycleLegacyWindow(w)
         }
-        val packageName = activePackage ?: firstAppPackage
-        return ScreenSnapshot(
-            packageName = packageName,
-            displayWidth = displayWidth,
-            displayHeight = displayHeight,
-            roots = appRoots + otherRoots,
-            keyboardVisible = keyboard,
-            density = density,
-            systemWindowIds = systemIds,
-            ownAppInFront = packageName == null && ownApp,
-            ownAppVisible = ownApp,
-            activeIsSystem = activeIsSystem,
-            truncated = budget.truncated,
-        )
     }
 
     /** Windows that take the touches over the windows below them (not our overlay, which passes them through). */
@@ -137,9 +147,14 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
         val children = ArrayList<UiNode>()
         // A hidden view off the screen (a pre-laid-out page, an off-screen pager tab) shows nothing below it.
         if (!(offScreen && !visibleToUser) && !budget.spent()) {
-            for (i in 0 until n.childCount) {
+            val childCount = runCatching { n.childCount }.getOrDefault(0)
+            for (i in 0 until childCount) {
                 if (budget.truncated) break
-                val c = n.getChild(i) ?: continue
+                val c = try {
+                    n.getChild(i)
+                } catch (_: RuntimeException) {
+                    null
+                } ?: continue
                 try {
                     // Off-region subtrees (including embedded WebViews) may be slow. Only an
                     // advisory preview may prune them. Always descend through unknown bounds.
@@ -148,6 +163,8 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
                         if (!area.isEmpty && previewAreas.none(area::intersects)) continue
                     }
                     children.add(convert(c, windowId, path + i, above, width, height, budget, previewAreas))
+                } catch (_: RuntimeException) {
+                    budget.truncated = true
                 } finally {
                     recycleLegacy(c)
                 }
@@ -203,25 +220,48 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
      * deepest node of the same class and about the same size at its position (see [NodeMatch]); null if none.
      */
     fun resolve(node: UiNode): AccessibilityNodeInfo? {
-        val window = service.windows.firstOrNull { it.id == node.windowId } ?: return null
-        val root = window.root ?: return null
-        if (Build.VERSION.SDK_INT < 33) {
-            val refreshed = runCatching { root.refresh() }.getOrDefault(false)
-            if (!refreshed) {
-                recycleLegacy(root)
-                return null
+        val windows = try {
+            service.windows
+        } catch (_: RuntimeException) {
+            return null
+        }
+        val root = try {
+            val window = windows.firstOrNull { it.id == node.windowId } ?: return null
+            window.root ?: return null
+        } catch (_: RuntimeException) {
+            return null
+        } finally {
+            for (w in windows) recycleLegacyWindow(w)
+        }
+        var returned: AccessibilityNodeInfo? = null
+        try {
+            if (Build.VERSION.SDK_INT < 33) {
+                val refreshed = runCatching { root.refresh() }.getOrDefault(false)
+                if (!refreshed) return null
             }
+            var cur: AccessibilityNodeInfo? = root
+            for (i in node.path) {
+                val prev = cur
+                cur = try {
+                    prev?.getChild(i)
+                } catch (_: RuntimeException) {
+                    null
+                }
+                if (prev !== root) recycleLegacy(prev)
+                if (cur == null) break
+            }
+            if (cur != null && runCatching { matchesAtPath(cur, node) }.getOrDefault(false)) {
+                returned = cur
+                return cur
+            }
+            if (cur !== root) recycleLegacy(cur)
+            val found = findByPosition(root, node, 0, MAX_SEARCH_DEPTH)?.first
+            returned = found
+            return found
+        } finally {
+            // On API < 33, recycle root whenever we return null or a different node instance (prevents native pool leaks).
+            if (returned !== root) recycleLegacy(root)
         }
-        var cur: AccessibilityNodeInfo? = root
-        for (i in node.path) {
-            val prev = cur
-            cur = prev?.getChild(i)
-            if (prev !== root) recycleLegacy(prev)
-            if (cur == null) break
-        }
-        if (cur != null && matchesAtPath(cur, node)) return cur
-        if (cur !== root) recycleLegacy(cur)
-        return findByPosition(root, node, 0, MAX_SEARCH_DEPTH)?.first
     }
 
     private fun boundsOf(n: AccessibilityNodeInfo): Bounds {
@@ -242,14 +282,27 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
 
     /** The deepest match under [n] and its depth; only subtrees containing the element's centre are searched. */
     private fun findByPosition(n: AccessibilityNodeInfo, node: UiNode, depth: Int, maxDepth: Int): Pair<AccessibilityNodeInfo, Int>? {
-        val b = boundsOf(n)
+        val b = try {
+            boundsOf(n)
+        } catch (_: RuntimeException) {
+            return null
+        }
         if (!b.isEmpty && !b.containsPoint(node.bounds.centerX, node.bounds.centerY)) return null
         var best: Pair<AccessibilityNodeInfo, Int>? =
-            if (NodeMatch.byPosition(node, n.className?.toString(), b)) n to depth else null
+            if (runCatching { NodeMatch.byPosition(node, n.className?.toString(), b) }.getOrDefault(false)) n to depth else null
         if (depth >= maxDepth) return best
-        for (i in 0 until n.childCount) {
-            val c = n.getChild(i) ?: continue
-            val found = findByPosition(c, node, depth + 1, maxDepth)
+        val childCount = runCatching { n.childCount }.getOrDefault(0)
+        for (i in 0 until childCount) {
+            val c = try {
+                n.getChild(i)
+            } catch (_: RuntimeException) {
+                null
+            } ?: continue
+            val found = try {
+                findByPosition(c, node, depth + 1, maxDepth)
+            } catch (_: RuntimeException) {
+                null
+            }
             if (found == null) {
                 recycleLegacy(c)
                 continue
@@ -259,7 +312,7 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
                 val prev = best?.first
                 if (prev != null && prev !== n) recycleLegacy(prev)
                 best = found
-            } else if (found.first !== n) {
+            } else if (found.first !== n && found.first !== best.first) {
                 recycleLegacy(found.first)
             }
         }
@@ -270,6 +323,13 @@ class AccessibilityTreeReader(private val service: PhoneUseAccessibilityService)
     private fun recycleLegacy(node: AccessibilityNodeInfo?) {
         if (Build.VERSION.SDK_INT < 33 && node != null) {
             runCatching { node.recycle() }
+        }
+    }
+
+    @Suppress("DEPRECATION") // recycle() is a no-op on API 33+, still reclaims window pools on Android 12.
+    private fun recycleLegacyWindow(window: AccessibilityWindowInfo?) {
+        if (Build.VERSION.SDK_INT < 33 && window != null) {
+            runCatching { window.recycle() }
         }
     }
 

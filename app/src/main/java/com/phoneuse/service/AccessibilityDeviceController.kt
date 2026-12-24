@@ -129,12 +129,16 @@ class AccessibilityDeviceController(
         )
     }
 
-    /** Cancels background tree-read work when the accessibility service is destroyed. */
+    /** Cancels background tree-read work and releases cached snapshots when the accessibility service is destroyed. */
     fun close() {
         readScope.cancel()
+        synchronized(readLock) { inFlight = null }
+        settledSample = null
+        lastSettled = null
+        synchronized(shown) { shown.clear() }
     }
 
-    @Suppress("DEPRECATION") // recycle() reclaims native node pools on Android 12 (API 31/32).
+    @Suppress("DEPRECATION") // recycle() reclaims native node/window pools on Android 12 (API 31/32).
     override suspend fun invalidateNodes() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             service().clearCache()
@@ -143,14 +147,19 @@ class AccessibilityDeviceController(
             val s = service()
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching {
-                    for (w in s.windows) {
-                        w.root?.let { root ->
-                            try {
-                                runCatching { root.refresh() }
-                            } finally {
-                                runCatching { root.recycle() }
+                    val windows = s.windows
+                    try {
+                        for (w in windows) {
+                            runCatching { w.root }.getOrNull()?.let { root ->
+                                try {
+                                    runCatching { root.refresh() }
+                                } finally {
+                                    runCatching { root.recycle() }
+                                }
                             }
                         }
+                    } finally {
+                        for (w in windows) runCatching { w.recycle() }
                     }
                 }
             }
@@ -323,10 +332,13 @@ class AccessibilityDeviceController(
                         }
                         val r: ShotResult = try {
                             val hw = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                            // Immutable software copy avoids extra writable backing overhead during JPEG scaling/encode.
-                            val copy = hw?.copy(Bitmap.Config.ARGB_8888, false)
-                            hw?.recycle()
-                            if (copy != null) ShotResult.Ok(copy) else ShotResult.Error(-1)
+                            try {
+                                // Immutable software copy avoids extra writable backing overhead during JPEG scaling/encode.
+                                val copy = hw?.copy(Bitmap.Config.ARGB_8888, false)
+                                if (copy != null) ShotResult.Ok(copy) else ShotResult.Error(-1)
+                            } finally {
+                                hw?.recycle()
+                            }
                         } catch (_: Throwable) {
                             ShotResult.Error(-1)
                         } finally {
@@ -353,6 +365,12 @@ class AccessibilityDeviceController(
     }
 
     @Suppress("DEPRECATION") // recycle() reclaims native node pools on Android 12 (API 31/32).
+    private fun recycleLegacyNode(node: AccessibilityNodeInfo?) {
+        if (android.os.Build.VERSION.SDK_INT < 33 && node != null) {
+            runCatching { node.recycle() }
+        }
+    }
+
     override suspend fun click(node: UiNode, long: Boolean): Boolean {
         val live = AccessibilityTreeReader(service()).resolve(node) ?: return false
         val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
@@ -361,19 +379,20 @@ class AccessibilityDeviceController(
             var cur: AccessibilityNodeInfo? = live
             for (depth in 0..CLICK_PARENT_DEPTH) {
                 val n = cur ?: return false
+                // Guard against self-referential parent chains (prevents infinite loops and double recycling).
+                if (walked.any { it === n }) return false
                 walked += n
-                if (n.isEnabled && (if (long) n.isLongClickable else n.isClickable)) {
-                    if (!n.isVisibleToUser) return false
+                val actionable = runCatching { n.isEnabled && (if (long) n.isLongClickable else n.isClickable) }.getOrDefault(false)
+                if (actionable) {
+                    if (!runCatching { n.isVisibleToUser }.getOrDefault(false)) return false
                     overlay?.showTouch(node.bounds.centerX, node.bounds.centerY, long = long)
-                    return n.performAction(action)
+                    return runCatching { n.performAction(action) }.getOrDefault(false)
                 }
-                cur = n.parent
+                cur = runCatching { n.parent }.getOrNull()
             }
             return false
         } finally {
-            if (android.os.Build.VERSION.SDK_INT < 33) {
-                for (n in walked) runCatching { n.recycle() }
-            }
+            for (n in walked) recycleLegacyNode(n)
         }
     }
 
@@ -507,59 +526,80 @@ class AccessibilityDeviceController(
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         val live = reader.resolve(node)
-        if (live != null && node.editable && !node.focused && node.showingHint && !node.password &&
-            node.viewId != null && text.isNotEmpty() && !live.isFocused && live.isShowingHintText
-        ) {
-            val pkg = live.packageName?.toString() ?: return false
-            fun matches(field: AccessibilityNodeInfo) = field.windowId == node.windowId &&
-                field.packageName?.toString() == pkg && field.viewIdResourceName == node.viewId &&
-                field.isVisibleToUser && field.isEditable && field.isEnabled && !field.isPassword
-            fun empty(field: AccessibilityNodeInfo) = field.isShowingHintText || field.text.isNullOrEmpty()
-            if (node.covered || !matches(live)) return false
-            val point = node.uncovered ?: node.bounds
-            setHintedText(
-                live, text,
-                write = { it.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) },
-                read = {
-                    when {
-                        !it.refresh() || !matches(it) || (it !== live && !it.isFocused) -> null
-                        it.isShowingHintText -> ""
-                        else -> it.text?.toString().orEmpty()
-                    }
-                },
-                focusable = live.isFocusable,
-                open = {
-                    val bounds = Rect()
-                    if (!live.refresh() || !matches(live)) return@setHintedText false
-                    if (!empty(live) && (live.isFocusable || live.isFocused || live.text?.toString() != text)) return@setHintedText false
-                    live.getBoundsInScreen(bounds)
-                    bounds.contains(point.centerX, point.centerY) &&
-                        tap(point.centerX, point.centerY)
-                },
-                focused = {
-                    s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { matches(it) && it.isFocused }
-                },
-            )?.let { return it }
-        } else if (live != null && live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+        try {
+            if (live != null && node.editable && !node.focused && node.showingHint && !node.password &&
+                node.viewId != null && text.isNotEmpty() && !live.isFocused && live.isShowingHintText
+            ) {
+                val pkg = live.packageName?.toString() ?: return false
+                fun matches(field: AccessibilityNodeInfo) = field.windowId == node.windowId &&
+                    field.packageName?.toString() == pkg && field.viewIdResourceName == node.viewId &&
+                    field.isVisibleToUser && field.isEditable && field.isEnabled && !field.isPassword
+                fun empty(field: AccessibilityNodeInfo) = field.isShowingHintText || field.text.isNullOrEmpty()
+                if (node.covered || !matches(live)) return false
+                val point = node.uncovered ?: node.bounds
+                setHintedText(
+                    live, text,
+                    write = { runCatching { it.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }.getOrDefault(false) },
+                    read = {
+                        when {
+                            !runCatching { it.refresh() }.getOrDefault(false) || !runCatching { matches(it) }.getOrDefault(false) || (it !== live && !it.isFocused) -> null
+                            it.isShowingHintText -> ""
+                            else -> it.text?.toString().orEmpty()
+                        }
+                    },
+                    focusable = live.isFocusable,
+                    open = {
+                        val bounds = Rect()
+                        if (!runCatching { live.refresh() }.getOrDefault(false) || !runCatching { matches(live) }.getOrDefault(false)) return@setHintedText false
+                        if (!empty(live) && (live.isFocusable || live.isFocused || live.text?.toString() != text)) return@setHintedText false
+                        live.getBoundsInScreen(bounds)
+                        bounds.contains(point.centerX, point.centerY) &&
+                            tap(point.centerX, point.centerY)
+                    },
+                    focused = {
+                        val f = runCatching { s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
+                        if (f != null && runCatching { matches(f) && f.isFocused }.getOrDefault(false)) {
+                            f
+                        } else {
+                            if (f !== live) recycleLegacyNode(f)
+                            null
+                        }
+                    },
+                    release = ::recycleLegacyNode,
+                )?.let { return it }
+            } else if (live != null && runCatching { live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }.getOrDefault(false)) {
+                return true
+            }
+        } finally {
+            recycleLegacyNode(live)
+        }
         // Fallback: tap the field and type into whatever took input focus, if it is safe to.
         val d = displayBounds(s)
         val b = node.bounds.clippedTo(d.width(), d.height())
         if (!tap(b.centerX, b.centerY)) return false
         delay(200)
-        val focused = s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        val ownWindow = AccessibilityTreeReader.isOwnPackage(focused.packageName?.toString())
-        if (focused.isPassword || !focused.isEditable || ownWindow) return false
-        // Only the field that was tapped: a missed tap leaves focus where it was, and that field's text must not
-        // be replaced.
-        val fr = Rect()
-        focused.getBoundsInScreen(fr)
-        if (!Bounds(fr.left, fr.top, fr.right, fr.bottom).intersects(node.bounds)) return false
-        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val focused = runCatching { s.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull() ?: return false
+        try {
+            val ownWindow = AccessibilityTreeReader.isOwnPackage(focused.packageName?.toString())
+            if (focused.isPassword || !focused.isEditable || ownWindow) return false
+            // Only the field that was tapped: a missed tap leaves focus where it was, and that field's text must not
+            // be replaced.
+            val fr = Rect()
+            focused.getBoundsInScreen(fr)
+            if (!Bounds(fr.left, fr.top, fr.right, fr.bottom).intersects(node.bounds)) return false
+            return runCatching { focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }.getOrDefault(false)
+        } finally {
+            recycleLegacyNode(focused)
+        }
     }
 
     override suspend fun imeEnter(node: UiNode): Boolean {
         val live = AccessibilityTreeReader(service()).resolve(node) ?: return false
-        return live.performAction(AccessibilityAction.ACTION_IME_ENTER.id)
+        return try {
+            runCatching { live.performAction(AccessibilityAction.ACTION_IME_ENTER.id) }.getOrDefault(false)
+        } finally {
+            recycleLegacyNode(live)
+        }
     }
 
     override suspend fun scroll(node: UiNode?, direction: String): Boolean {
@@ -568,21 +608,25 @@ class AccessibilityDeviceController(
         if (node != null) {
             val live = AccessibilityTreeReader(s).resolve(node)
             if (live != null) {
-                val directional = when (direction) {
-                    "up" -> AccessibilityAction.ACTION_SCROLL_UP
-                    "down" -> AccessibilityAction.ACTION_SCROLL_DOWN
-                    "left" -> AccessibilityAction.ACTION_SCROLL_LEFT
-                    else -> AccessibilityAction.ACTION_SCROLL_RIGHT
-                }
-                val done = if (live.actionList.contains(directional)) {
-                    live.performAction(directional.id)
-                } else {
-                    val generic = if (direction == "down" || direction == "right") {
-                        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                    } else {
-                        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                val done = try {
+                    val directional = when (direction) {
+                        "up" -> AccessibilityAction.ACTION_SCROLL_UP
+                        "down" -> AccessibilityAction.ACTION_SCROLL_DOWN
+                        "left" -> AccessibilityAction.ACTION_SCROLL_LEFT
+                        else -> AccessibilityAction.ACTION_SCROLL_RIGHT
                     }
-                    live.performAction(generic)
+                    if (runCatching { live.actionList.contains(directional) }.getOrDefault(false)) {
+                        runCatching { live.performAction(directional.id) }.getOrDefault(false)
+                    } else {
+                        val generic = if (direction == "down" || direction == "right") {
+                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                        } else {
+                            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                        }
+                        runCatching { live.performAction(generic) }.getOrDefault(false)
+                    }
+                } finally {
+                    recycleLegacyNode(live)
                 }
                 if (done) return true
             }
@@ -881,6 +925,7 @@ internal suspend fun <T : Any> setHintedText(
     open: suspend () -> Boolean,
     focused: () -> T?,
     focusable: Boolean = true,
+    release: (T) -> Unit = {},
 ): Boolean? {
     if (!write(field)) return null
     delay(200)
@@ -892,11 +937,15 @@ internal suspend fun <T : Any> setHintedText(
     repeat(12) {
         delay(100)
         val editor = focused() ?: return@repeat
-        val draft = read(editor) ?: return false
-        if (draft.isNotEmpty()) return draft == text
-        if (!write(editor)) return false
-        delay(200)
-        return read(editor) == text
+        try {
+            val draft = read(editor) ?: return false
+            if (draft.isNotEmpty()) return draft == text
+            if (!write(editor)) return false
+            delay(200)
+            return read(editor) == text
+        } finally {
+            if (editor !== field) release(editor)
+        }
     }
     return value.isNotEmpty() && !read(field).isNullOrEmpty()
 }

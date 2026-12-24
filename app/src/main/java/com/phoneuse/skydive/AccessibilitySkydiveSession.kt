@@ -242,7 +242,7 @@ internal class AccessibilitySkydiveSession(
     private suspend fun paintUnderBar(frame: Bitmap): Boolean {
         val covered = withContext(Dispatchers.Main.immediate) { bar.bounds() } ?: return true
         if (Build.VERSION.SDK_INT < 34) return false
-        val under = service.windows
+        val under = (runCatching { service.windows }.getOrNull() ?: return false)
             .filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
             .map { it to Rect().also(it::getBoundsInScreen) }
             .filter { (_, at) -> Rect.intersects(at, covered) }
@@ -279,8 +279,12 @@ internal class AccessibilitySkydiveSession(
                     val bitmap = screenshot.hardwareBuffer.use { buffer ->
                         runCatching {
                             val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                            // Only the base canvas on Android 14+ needs mutability; Android 12 and window shots stay immutable.
-                            hardware?.copy(Bitmap.Config.ARGB_8888, mutable).also { hardware?.recycle() }
+                            try {
+                                // Only the base canvas on Android 14+ needs mutability; Android 12 and window shots stay immutable.
+                                hardware?.copy(Bitmap.Config.ARGB_8888, mutable)
+                            } finally {
+                                hardware?.recycle()
+                            }
                         }.getOrNull()
                     }
                     if (cont.isActive) cont.resume(bitmap?.let(Shot::Taken) ?: Shot.Failed(-2)) else bitmap?.recycle()

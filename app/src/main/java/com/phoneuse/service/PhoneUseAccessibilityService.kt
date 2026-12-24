@@ -115,27 +115,34 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         } catch (_: RuntimeException) {
             return
         }
-        val m = resources.displayMetrics
-        val screenArea = m.widthPixels.toLong() * m.heightPixels
-        val r = Rect()
-        val ignored = HashSet<Int>()
-        for (w in ws) {
-            val noise = when (w.type) {
-                AccessibilityWindowInfo.TYPE_INPUT_METHOD,
-                AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY,
-                AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY,
-                AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER,
-                -> true
-                AccessibilityWindowInfo.TYPE_SYSTEM -> {
-                    w.getBoundsInScreen(r)
-                    r.width().toLong() * r.height() * SMALL_SYSTEM_WINDOW < screenArea
+        try {
+            val m = resources.displayMetrics
+            val screenArea = m.widthPixels.toLong() * m.heightPixels
+            val r = Rect()
+            val ignored = HashSet<Int>()
+            for (w in ws) {
+                val noise = when (w.type) {
+                    AccessibilityWindowInfo.TYPE_INPUT_METHOD,
+                    AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY,
+                    AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY,
+                    AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER,
+                    -> true
+                    AccessibilityWindowInfo.TYPE_SYSTEM -> {
+                        w.getBoundsInScreen(r)
+                        r.width().toLong() * r.height() * SMALL_SYSTEM_WINDOW < screenArea
+                    }
+                    else -> false
                 }
-                else -> false
+                if (noise) ignored.add(w.id)
             }
-            if (noise) ignored.add(w.id)
+            idleWaiter.ignoredWindows = ignored
+            overlay?.onHandoffWindowsChanged(ws)
+        } finally {
+            @Suppress("DEPRECATION") // recycle() reclaims window pools on Android 12 (API 31/32).
+            if (android.os.Build.VERSION.SDK_INT < 33) {
+                for (w in ws) runCatching { w.recycle() }
+            }
         }
-        idleWaiter.ignoredWindows = ignored
-        overlay?.onHandoffWindowsChanged(ws)
     }
 
     override fun onInterrupt() = Unit

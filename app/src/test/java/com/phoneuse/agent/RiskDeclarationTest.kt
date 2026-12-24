@@ -295,7 +295,7 @@ class RiskDeclarationTest {
             override fun handles(name: String): Boolean = name == "mcp__demo__del"
             override suspend fun call(name: String, args: JsonObject, gate: UserGate, claimCounts: Boolean): ToolResult {
                 sawClaim = claimCounts
-                return ToolResult("OK")
+                return ToolResult("OK", null, null, null)
             }
         }
         val clean = ToolExecutor(FakeDeviceController(listOf(todo)), FakeUserGate(), connectors = connectors).apply {

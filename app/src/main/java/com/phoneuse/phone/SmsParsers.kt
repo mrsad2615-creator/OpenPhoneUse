@@ -9,9 +9,9 @@ object SmsParsers {
 
     private val CODE_CONTEXT = Regex(
         "인증\\s*번호|인증\\s*코드|확인\\s*번호|본인\\s*확인|보안\\s*코드|OTP|[Vv]erification|[Cc]ode|코드|" +
-            "کد\\s*ت[اأ]یید|کد\\s*ورود|کد\\s*فعال[\\u200c\\s]*سازی|کد\\s*احراز\\s*هویت|رمز\\s*یکبار\\s*مصرف|رمز\\s*پویا|رمز\\s*دوم",
+            "کد\\s*ت[اأ]یید|کد\\s*ورود|کد\\s*فعال[\\u200c\\s]*سازی|کد\\s*احراز\\s*هویت|کد\\s*امنیتی|رمز\\s*یکبار\\s*مصرف|رمز\\s*پویا|رمز\\s*دوم|رمز\\s*ایستا",
     )
-    private val CODE = Regex("""(?<![0-9\u06F0-\u06F9\u0660-\u0669,])[0-9\u06F0-\u06F9\u0660-\u0669]{4,8}(?![0-9\u06F0-\u06F9\u0660-\u0669,원]|(?:\s*(?:تومان|ریال)))""")
+    private val CODE = Regex("""(?<![0-9\u06F0-\u06F9\u0660-\u0669,٬،])[0-9\u06F0-\u06F9\u0660-\u0669]{4,8}(?![0-9\u06F0-\u06F9\u0660-\u0669,٬،원]|(?:\s*(?:تومان|ریال)))""")
 
     /** True for a one-time code text (인증번호, OTP, کد تایید, رمز پویا...). */
     fun isVerification(text: String): Boolean = CODE_CONTEXT.containsMatchIn(text)

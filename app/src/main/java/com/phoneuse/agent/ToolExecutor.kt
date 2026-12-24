@@ -1881,7 +1881,7 @@ class ToolExecutor(
         }
 
         internal val SENSITIVE_FIELD = Regex(
-            """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|شماره\s*کارت|کد\s*ملی|شماره\s*ملی|کد\s*امنیتی|تاریخ\s*انقضا|(?<![a-z])(cvc|cvv2?|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
+            """카드\s*번호|주민\s*(등록)?\s*번호|보안\s*코드|외국인\s*등록\s*번호|شماره\s*کارت|شماره\s*شبا|کد\s*ملی|شماره\s*ملی|کد\s*امنیتی|تاریخ\s*انقضا|رمز\s*ایستا|(?<![a-z])(cvc|cvv2?|iban|card[\s_-]*(number|no)|security[\s_-]*code|ssn)(?![a-z])""",
         )
 
         /** A row is less than this share of the screen's height (see [beside]). */
